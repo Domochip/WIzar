@@ -1,15 +1,15 @@
 #include "MQTTMan.h"
 
-void MQTTMan::prepareTopic(const char *topic, char *result, size_t resultSize)
+void MQTTMan::prepareTopic(const char *topicTemplate, char *result, size_t resultSize)
 {
     if (!result || resultSize == 0)
         return;
 
     result[0] = '\0';
-    if (!topic || resultSize == 1)
+    if (!topicTemplate || resultSize == 1)
         return;
 
-    const char *src = topic;
+    const char *src = topicTemplate;
     char *dst = result;
     char *end = result + resultSize - 1; // reserve 1 byte: '\0'
     bool overflow = false;
@@ -78,6 +78,24 @@ void MQTTMan::prepareTopic(const char *topic, char *result, size_t resultSize)
         LOG_SERIAL_PRINTLN(F("/!\\MQTT prepareTopic overflow/!\\"));
 }
 
+MQTTMan &MQTTMan::setBaseTopic(const char *baseTopicTemplate)
+{
+    // prepare base topic with replacements
+    prepareTopic(baseTopicTemplate, _baseTopic, sizeof(_baseTopic));
+
+    // build connected/will topic
+    char willTopic[sizeof(_baseTopic) + sizeof("/connected")];
+    snprintf_P(willTopic, sizeof(willTopic), PSTR("%s/connected"), _baseTopic);
+    setConnectedAndWillTopic(willTopic);
+
+    return *this;
+}
+
+const char *MQTTMan::getBaseTopic() const
+{
+    return _baseTopic;
+}
+
 bool MQTTMan::connect(bool firstConnection)
 {
     char sn[9];
@@ -133,7 +151,7 @@ MQTTMan &MQTTMan::setDisconnectedCallback(DISCONNECTED_CALLBACK_SIGNATURE discon
     return *this;
 }
 
-bool MQTTMan::connect(const char *username, const char *password)
+bool MQTTMan::connect(const char *username, const char *password /* = nullptr */)
 {
     // check logins
     if (username && strlen(username) >= sizeof(_username))
@@ -179,7 +197,7 @@ bool MQTTMan::publishToConnectedTopic(const char *payload)
     return false;
 }
 
-bool MQTTMan::publish(const char *topic, JsonVariantConst payload, bool retained)
+bool MQTTMan::publish(const char *topic, JsonVariantConst payload, bool retained /* = false */)
 {
     const size_t payloadLen = measureJson(payload);
     if (!beginPublish(topic, payloadLen, retained))

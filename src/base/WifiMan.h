@@ -12,11 +12,6 @@
 #endif
 #include <DNSServer.h>
 
-#include "data/status1.html.gz.h"
-#include "data/config1.html.gz.h"
-
-const char predefPassword[] PROGMEM = "ewcXoCt4HHjZUvY0";
-
 class WifiMan : public Application
 {
 
@@ -45,21 +40,21 @@ private:
   uint8_t _refreshPeriod = 60;     // try to reconnect as station mode every 60 seconds
   uint8_t _reconnectDuration = 20; // duration to try to connect to Wifi in seconds
 
-  void enableAP(bool force);
+  void enableAP(bool force = false);
   void refreshWiFi();
 
   void setConfigDefaultValues();
-  bool parseConfigJSON(JsonDocument &doc, bool fromWebPage);
-  void fillConfigJSON(JsonDocument &doc, bool forSaveFile);
-  void fillStatusJSON(JsonDocument &doc);
-  bool appInit(bool reInit);
-  const PROGMEM char *getHTMLContent(WebPageForPlaceHolder wp);
-  size_t getHTMLContentSize(WebPageForPlaceHolder wp);
+  bool parseConfigJSON(JsonVariant json, bool fromWebPage = false);
+  void fillConfigJSON(JsonVariant json, bool forSaveFile = false);
+  void fillStatusJSON(JsonVariant json);
+  bool appInit(bool reInit = false);
   void appInitWebServer(WebServer &server);
   void appRun();
 
 public:
   WifiMan() : Application(WifiManApp) {};
+  // helper to convert IPAddress to const char*
+  static const char *ipToCString(IPAddress ip);
 };
 
 #endif

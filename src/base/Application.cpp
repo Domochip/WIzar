@@ -34,9 +34,9 @@ bool Application::saveConfig()
     return false;
   }
 
-  JsonDocument doc;
-  fillConfigJSON(doc, true);
-  serializeJson(doc, configFile);
+  JsonDocument json;
+  fillConfigJSON(json, true);
+  serializeJson(json, configFile);
   configFile.close();
   return true;
 }
@@ -47,28 +47,27 @@ bool Application::loadConfig()
   if (_appId == CoreApp)
     return true;
 
-  bool result = false;
+  bool result = true; // missing file is not an error: default values are already set
   char configPath[32];
   snprintf_P(configPath, sizeof(configPath), PSTR("/%s.json"), (const char *)getAppIdName(_appId));
   File configFile = LittleFS.open(configPath, "r");
   if (configFile)
   {
+    JsonDocument json;
 
-    JsonDocument jsonDoc;
-
-    DeserializationError deserializeJsonError = deserializeJson(jsonDoc, configFile);
+    DeserializationError deserializeJsonError = deserializeJson(json, configFile);
 
     // if deserialization failed, then log error and save current config (default values)
     if (deserializeJsonError)
     {
-
       LOG_SERIAL_PRINTF_P(PSTR("deserializeJson() failed : %s\n"), deserializeJsonError.c_str());
-
       saveConfig();
+      result = false;
     }
     else
     { // otherwise pass it to application
-      result = parseConfigJSON(jsonDoc);
+      result = parseConfigJSON(json);
+      validateConfig();
     }
     configFile.close();
   }
@@ -76,7 +75,23 @@ bool Application::loadConfig()
   return result;
 }
 
-bool Application::getLastestUpdateInfo(char *version, char *title, char *releaseDate, char *summary)
+// Writes a secret field: real value when saving to file, predefined placeholder when sending to web page
+void Application::fillSecret(JsonVariant json, const __FlashStringHelper *key, const char *value, bool forSaveFile)
+{
+  if (forSaveFile)
+    json[key] = value;
+  else
+    json[key] = (const __FlashStringHelper *)predefPassword;
+}
+
+// Parses a secret field: skips update if the value is the predefined placeholder sent by web page
+void Application::parseSecret(JsonVariant jv, char *dest, size_t size, bool fromWebPage)
+{
+  if (jv.is<const char *>() && (!fromWebPage || strcmp_P(jv, predefPassword)))
+    strlcpy(dest, jv, size);
+}
+
+bool Application::getLatestUpdateInfo(char *version, char *title, char *releaseDate, char *summary)
 {
   version[0] = title[0] = releaseDate[0] = summary[0] = '\0';
 
@@ -103,22 +118,39 @@ bool Application::getLastestUpdateInfo(char *version, char *title, char *release
   char keyBuffer[17] = {0};        // Shifting buffer used to find keys
   uint8_t keyLen = 0;              // current length of the key in the buffer (up to maxKeyLength)
   uint8_t treeLevel = 0;           // used to skip unwanted data
+  bool inOuterString = false;      // true while the outer loop is inside a JSON string value
+  bool prevWasBackslash = false;   // used to detect escaped quotes inside strings
 
-  // sometime the stream is not yet ready (no data available yet)
-  for (byte i = 0; i < 200 && stream->available() == 0; i++) // available include an optimistic_yield of 100us
-    ;
+  // readNextChar waits briefly for the next byte, allowing the WiFi stack to
+  // process incoming TCP segments that haven't arrived yet (fixes premature exit
+  // when the receive buffer empties between two TCP segments)
+  auto readNextChar = [&](char &c) -> bool
+  {
+    for (uint8_t i = 0; i < 200 && !stream->available(); i++) // available includes an optimistic_yield of 100us
+      ;
+    if (!stream->available())
+      return false;
+    c = stream->read();
+    return true;
+  };
 
   // while there is data to read
-  while (http.connected() && stream->available())
+  char c;
+  while (readNextChar(c))
   {
-    // read the next character
-    char c = stream->read();
 
-    // if c is a brace or bracket, increment or decrement the treeLevel
-    if (c == '{' || c == '[')
-      treeLevel++;
-    else if (c == '}' || c == ']')
-      treeLevel--;
+    // toggle string mode on unescaped quotes; only count braces/brackets outside strings
+    if (c == '"' && !prevWasBackslash)
+      inOuterString = !inOuterString;
+    prevWasBackslash = !prevWasBackslash && (c == '\\');
+
+    if (!inOuterString)
+    {
+      if (c == '{' || c == '[')
+        treeLevel++;
+      else if (c == '}' || c == ']')
+        treeLevel--;
+    }
 
     // if we are not at the first treeLevel, skip the character
     // (there is some "name" key in assets that we don't want to parse)
@@ -170,23 +202,22 @@ bool Application::getLastestUpdateInfo(char *version, char *title, char *release
     if (!targetPtr)
       continue;
 
-    //otherwise prepare target buffer
+    // otherwise prepare target buffer
     targetPtr[0] = '\0';
     size_t curLen = 0;
 
     // skip until opening doublequote
-    while (stream->available() && stream->read() != '"')
+    while (readNextChar(c) && c != '"')
       ;
 
     // for title, skip version prefix up to first space
     if (targetPtr == title)
-      while (stream->available() && stream->read() != ' ')
+      while (readNextChar(c) && c != ' ')
         ;
 
     // read the value
-    while (stream->available())
+    while (readNextChar(c))
     {
-      c = stream->read();
 
       // endsWithBackslash is used to handle escaped characters in JSON (e.g. \n, \r, \") and avoid stopping at an escaped double quote
       bool endsWithBackslash = (curLen > 0 && targetPtr[curLen - 1] == '\\');
@@ -202,6 +233,8 @@ bool Application::getLastestUpdateInfo(char *version, char *title, char *release
           targetPtr[curLen - 1] = '\r';
         else if (c == '"')
           targetPtr[curLen - 1] = '"';
+        else if (c == '\\')
+          targetPtr[curLen - 1] = '\\';
       }
       else if (curLen < targetMaxLen)
       {
@@ -226,24 +259,24 @@ bool Application::getLastestUpdateInfo(char *version, char *title, char *release
   return version[0] != '\0';
 }
 
-void Application::fillLatestUpdateInfoJson(JsonDocument &doc, bool forWebPage /* = false */)
+void Application::fillLatestUpdateInfoJson(JsonVariant json, bool forWebPage /* = false */)
 {
-  doc[F("installed_version")] = VERSION;
+  json[F("installed_version")] = VERSION;
 
   char version[10], title[64], releaseDate[11], summary[256];
 
-  if (getLastestUpdateInfo(version, title, releaseDate, summary))
+  if (getLatestUpdateInfo(version, title, releaseDate, summary))
   {
-    doc[F("latest_version")] = version;
-    doc[F("title")] = title;
-    doc[F("release_summary")] = summary;
+    json[F("latest_version")] = version;
+    json[F("title")] = title;
+    json[F("release_summary")] = summary;
 
     char releaseUrl[128];
     snprintf_P(releaseUrl, sizeof(releaseUrl), PSTR("https://github.com/" CUSTOM_APP_MANUFACTURER "/" CUSTOM_APP_MODEL "/releases/tag/%s"), version);
-    doc[F("release_url")] = releaseUrl;
+    json[F("release_url")] = releaseUrl;
 
     if (forWebPage)
-      doc[F("release_date")] = releaseDate;
+      json[F("release_date")] = releaseDate;
   }
 }
 
@@ -327,15 +360,6 @@ bool Application::updateFirmware(const char *version, String &retMsg, std::funct
   return success;
 }
 
-String Application::getStatusJSON()
-{
-  JsonDocument doc;
-  fillStatusJSON(doc);
-  String s;
-  serializeJson(doc, s);
-  return s;
-}
-
 void Application::init(bool skipExistingConfig)
 {
   bool result = true;
@@ -357,26 +381,6 @@ void Application::initWebServer(WebServer &server)
 {
   char url[16];
 
-  // HTML Status handler
-  sprintf_P(url, PSTR("/status%c.html"), getAppIdChar(_appId));
-  server.on(url, HTTP_GET,
-            [this, &server]()
-            {
-              SERVER_KEEPALIVE_FALSE()
-              server.sendHeader(F("Content-Encoding"), F("gzip"));
-              server.send_P(200, PSTR("text/html"), getHTMLContent(status), getHTMLContentSize(status));
-            });
-
-  // HTML Config handler
-  sprintf_P(url, PSTR("/config%c.html"), getAppIdChar(_appId));
-  server.on(url, HTTP_GET,
-            [this, &server]()
-            {
-              SERVER_KEEPALIVE_FALSE()
-              server.sendHeader(F("Content-Encoding"), F("gzip"));
-              server.send_P(200, PSTR("text/html"), getHTMLContent(config), getHTMLContentSize(config));
-            });
-
   // JSON Status handler
   sprintf_P(url, PSTR("/gs%c"), getAppIdChar(_appId));
   server.on(url, HTTP_GET,
@@ -384,12 +388,12 @@ void Application::initWebServer(WebServer &server)
             {
               SERVER_KEEPALIVE_FALSE()
               server.sendHeader(F("Cache-Control"), F("no-cache"));
-              JsonDocument doc;
-              fillStatusJSON(doc);
-              server.setContentLength(measureJson(doc));
+              JsonDocument json;
+              fillStatusJSON(json);
+              server.setContentLength(measureJson(json));
               server.send(200, F("text/json"), "");
               WiFiClient client = server.client();
-              serializeJson(doc, client);
+              serializeJson(json, client);
             });
 
   // JSON Config handler
@@ -399,12 +403,12 @@ void Application::initWebServer(WebServer &server)
             {
               SERVER_KEEPALIVE_FALSE()
               server.sendHeader(F("Cache-Control"), F("no-cache"));
-              JsonDocument doc;
-              fillConfigJSON(doc);
-              server.setContentLength(measureJson(doc));
+              JsonDocument json;
+              fillConfigJSON(json);
+              server.setContentLength(measureJson(json));
               server.send(200, F("text/json"), "");
               WiFiClient client = server.client();
-              serializeJson(doc, client);
+              serializeJson(json, client);
             });
 
   sprintf_P(url, PSTR("/sc%c"), getAppIdChar(_appId));
@@ -417,8 +421,8 @@ void Application::initWebServer(WebServer &server)
               // config json are received in POST body (arg("plain"))
 
               // Deserialize it
-              JsonDocument doc;
-              DeserializationError error = deserializeJson(doc, server.arg(F("plain")));
+              JsonDocument json;
+              DeserializationError error = deserializeJson(json, server.arg(F("plain")));
               if (error)
               {
                 server.send(400, F("text/html"), F("Malformed JSON"));
@@ -426,11 +430,12 @@ void Application::initWebServer(WebServer &server)
               }
 
               // Parse it using the application method
-              if (!parseConfigJSON(doc, true))
+              if (!parseConfigJSON(json, true))
               {
                 server.send(400, F("text/html"), F("Invalid Configuration"));
                 return;
               }
+              validateConfig();
 
               // Save it
               if (!saveConfig())

@@ -18,6 +18,9 @@ using WebServer = ESP8266WebServer;
 #include <ArduinoJson.h>
 #include <Ticker.h>
 
+// Predefined placeholder sent to the web page instead of the real password value
+const char predefPassword[] PROGMEM = "ewcXoCt4HHjZUvY0";
+
 class Application
 {
 protected:
@@ -30,12 +33,6 @@ protected:
 
   static Application *_applicationList[3]; // static list of all applications
 
-  typedef enum
-  {
-    status,
-    config
-  } WebPageForPlaceHolder;
-
   AppId _appId;
   bool _reInit = false;
 
@@ -43,30 +40,37 @@ protected:
   bool saveConfig();
   bool loadConfig();
 
-  static bool getLastestUpdateInfo(char *version, char *title, char *releaseDate, char *summary);
-  static void fillLatestUpdateInfoJson(JsonDocument &doc, bool forWebPage = false);
-  static bool updateFirmware(const char *version, String &retMsg, std::function<void(size_t, size_t)> progressCallback = nullptr);
+  static void fillSecret(JsonVariant json, const __FlashStringHelper *key, const char *value, bool forSaveFile);
+  static void parseSecret(JsonVariant jv, char *dest, size_t size, bool fromWebPage);
 
-  // specialization required from the application
-  virtual void setConfigDefaultValues() = 0;
-  virtual bool parseConfigJSON(JsonDocument &doc, bool fromWebPage = false) = 0;
-  virtual void fillConfigJSON(JsonDocument &doc, bool forSaveFile = false) = 0;
-  virtual void fillStatusJSON(JsonDocument &doc) = 0;
-  virtual bool appInit(bool reInit = false) = 0;
-  virtual const PROGMEM char *getHTMLContent(WebPageForPlaceHolder wp) = 0;
-  virtual size_t getHTMLContentSize(WebPageForPlaceHolder wp) = 0;
-  virtual void appInitWebServer(WebServer &server) = 0;
-  virtual void appRun() = 0;
+  static bool getLatestUpdateInfo(char *version, char *title, char *releaseDate, char *summary);
+  static void fillLatestUpdateInfoJson(JsonVariant json, bool forWebPage = false);
+  static bool updateFirmware(const char *version, String &retMsg, std::function<void(size_t, size_t)> progressCallback = nullptr);
 
 public:
   Application(AppId appId);
 
   static char getAppIdChar(AppId appId);
   static const __FlashStringHelper *getAppIdName(AppId appId);
-  String getStatusJSON();
   void init(bool skipExistingConfig);
   void initWebServer(WebServer &server);
   void run();
+
+  // ----------
+  // specialization required from the application
+  // ----------
+
+protected:
+  virtual bool appInit(bool reInit = false) = 0;
+  virtual void appInitWebServer(WebServer &server) = 0;
+  virtual void appRun() = 0;
+  virtual void fillConfigJSON(JsonVariant json, bool forSaveFile = false) = 0;
+  virtual bool parseConfigJSON(JsonVariant json, bool fromWebPage = false) = 0;
+  virtual void validateConfig() {}
+  virtual void setConfigDefaultValues() = 0;
+
+public:
+  virtual void fillStatusJSON(JsonVariant json) = 0;
 };
 
 #endif

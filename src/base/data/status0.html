@@ -16,13 +16,11 @@ Crash files :<span id="cbtns">
 </div>
 
 <script>
-    //QuerySelector Prefix is added by load function to know into what element queySelector need to look for
-    //var qsp = '#content0 ';
+    // qsp is substituted at build time by pio_pre_build_spa.py — var qsp = '#content0 ';
 
     getJSON("/gs" + qsp[8], function (GS) {
         for (k in GS) {
             if ((e = $(qsp + '#' + k)) != undefined) e.innerHTML = GS[k];
-            if (k == 'model') $('#model').innerHTML = GS[k]; // 'model' is a special value that need to be set for the global look and feel
         }
         if (GS.crashcount > 0) {
             $(qsp + '#cdiv').style.display = '';

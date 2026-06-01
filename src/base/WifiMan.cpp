@@ -1,12 +1,13 @@
 #include "WifiMan.h"
 
-static const char *formatIP(char (&buf)[16], uint32_t v)
+const char *WifiMan::ipToCString(IPAddress ip)
 {
-  snprintf_P(buf, sizeof(buf), PSTR("%u.%u.%u.%u"), (uint8_t)v, (uint8_t)(v >> 8), (uint8_t)(v >> 16), (uint8_t)(v >> 24));
+  static char buf[16];
+  snprintf_P(buf, sizeof(buf), PSTR("%u.%u.%u.%u"), ip[0], ip[1], ip[2], ip[3]);
   return buf;
 }
 
-void WifiMan::enableAP(bool force = false)
+void WifiMan::enableAP(bool force /* = false */)
 {
   if (!(WiFi.getMode() & WIFI_AP) || force)
   {
@@ -62,8 +63,7 @@ void WifiMan::refreshWiFi()
         STATUS_LED_GOOD
 #endif
 
-        char ipBuf[16];
-        LOG_SERIAL_PRINTF_P(PSTR("Connected (%s) "), formatIP(ipBuf, static_cast<uint32_t>(WiFi.localIP())));
+        LOG_SERIAL_PRINTF_P(PSTR("Connected (%s) "), ipToCString(WiFi.localIP()));
       }
       else // connection failed
       {
@@ -88,8 +88,7 @@ void WifiMan::refreshWiFi()
     STATUS_LED_GOOD
 #endif
 
-    char ipBuf[16];
-    LOG_SERIAL_PRINTF_P(PSTR(" AP mode(%s - %s) "), F(DEFAULT_AP_SSID), formatIP(ipBuf, static_cast<uint32_t>(WiFi.softAPIP())));
+    LOG_SERIAL_PRINTF_P(PSTR(" AP mode(%s - %s) "), F(DEFAULT_AP_SSID), ipToCString(WiFi.softAPIP()));
   }
 }
 
@@ -105,63 +104,55 @@ void WifiMan::setConfigDefaultValues()
   dns2 = 0;
 }
 
-bool WifiMan::parseConfigJSON(JsonDocument &doc, bool fromWebPage = false)
+bool WifiMan::parseConfigJSON(JsonVariant json, bool fromWebPage /* = false */)
 {
   JsonVariant jv;
-  char tempPassword[64 + 1] = {0};
 
-  if ((jv = doc["s"]).is<const char *>())
+  if ((jv = json["s"]).is<const char *>())
     strlcpy(ssid, jv, sizeof(ssid));
 
-  if ((jv = doc["p"]).is<const char *>())
-  {
-    strlcpy(tempPassword, jv, sizeof(tempPassword));
+  parseSecret(json["p"], password, sizeof(password), fromWebPage);
 
-    // if not from web page or password is not the predefined one
-    if (!fromWebPage || strcmp_P(tempPassword, predefPassword))
-      strcpy(password, tempPassword);
-  }
-
-  if ((jv = doc["h"]).is<const char *>())
+  if ((jv = json["h"]).is<const char *>())
     strlcpy(hostname, jv, sizeof(hostname));
 
   IPAddress ipParser;
-  if ((jv = doc["ip"]).is<const char *>())
+  if ((jv = json["ip"]).is<const char *>())
   {
     if (ipParser.fromString(jv.as<const char *>()))
-      ip = static_cast<uint32_t>(ipParser);
+      ip = ipParser;
     else
       ip = 0;
   }
 
-  if ((jv = doc["gw"]).is<const char *>())
+  if ((jv = json["gw"]).is<const char *>())
   {
     if (ipParser.fromString(jv.as<const char *>()))
-      gw = static_cast<uint32_t>(ipParser);
+      gw = ipParser;
     else
       gw = 0;
   }
 
-  if ((jv = doc[F("mask")]).is<const char *>())
+  if ((jv = json[F("mask")]).is<const char *>())
   {
     if (ipParser.fromString(jv.as<const char *>()))
-      mask = static_cast<uint32_t>(ipParser);
+      mask = ipParser;
     else
       mask = 0;
   }
 
-  if ((jv = doc[F("dns1")]).is<const char *>())
+  if ((jv = json[F("dns1")]).is<const char *>())
   {
     if (ipParser.fromString(jv.as<const char *>()))
-      dns1 = static_cast<uint32_t>(ipParser);
+      dns1 = ipParser;
     else
       dns1 = 0;
   }
 
-  if ((jv = doc[F("dns2")]).is<const char *>())
+  if ((jv = json[F("dns2")]).is<const char *>())
   {
     if (ipParser.fromString(jv.as<const char *>()))
-      dns2 = static_cast<uint32_t>(ipParser);
+      dns2 = ipParser;
     else
       dns2 = 0;
   }
@@ -169,69 +160,63 @@ bool WifiMan::parseConfigJSON(JsonDocument &doc, bool fromWebPage = false)
   return true;
 }
 
-void WifiMan::fillConfigJSON(JsonDocument &doc, bool forSaveFile)
+void WifiMan::fillConfigJSON(JsonVariant json, bool forSaveFile /* = false */)
 {
-  doc["s"] = ssid;
+  json["s"] = ssid;
 
-  if (forSaveFile)
-    doc["p"] = password;
-  else
-    // there is a predefined special password (mean to keep already saved one)
-    doc["p"] = (const __FlashStringHelper *)predefPassword;
+  fillSecret(json, F("p"), password, forSaveFile);
 
-  doc["h"] = hostname;
+  json["h"] = hostname;
 
-  doc[F("staticip")] = (ip ? 1 : 0);
+  json[F("staticip")] = (ip ? 1 : 0);
 
-  char ipBuf[16];
   if (ip)
-    doc["ip"] = formatIP(ipBuf, ip);
+    json["ip"] = ipToCString(ip);
   if (gw)
-    doc["gw"] = formatIP(ipBuf, gw);
+    json["gw"] = ipToCString(gw);
   else
-    doc["gw"] = F("0.0.0.0");
+    json["gw"] = F("0.0.0.0");
   if (mask)
-    doc[F("mask")] = formatIP(ipBuf, mask);
+    json[F("mask")] = ipToCString(mask);
   else
-    doc[F("mask")] = F("0.0.0.0");
+    json[F("mask")] = F("0.0.0.0");
   if (dns1)
-    doc[F("dns1")] = formatIP(ipBuf, dns1);
+    json[F("dns1")] = ipToCString(dns1);
   if (dns2)
-    doc[F("dns2")] = formatIP(ipBuf, dns2);
+    json[F("dns2")] = ipToCString(dns2);
 }
 
-void WifiMan::fillStatusJSON(JsonDocument &doc)
+void WifiMan::fillStatusJSON(JsonVariant json)
 {
-  char ipBuf[16];
 
   if ((WiFi.getMode() & WIFI_AP))
   {
-    doc[F("apmode")] = F("on");
-    doc[F("apip")] = formatIP(ipBuf, static_cast<uint32_t>(WiFi.softAPIP()));
+    json[F("apmode")] = F("on");
+    json[F("apip")] = ipToCString(WiFi.softAPIP());
   }
   else
-    doc[F("apmode")] = F("off");
+    json[F("apmode")] = F("off");
 
   if (ssid[0])
   {
-    doc[F("stationmode")] = F("on");
+    json[F("stationmode")] = F("on");
     if (WiFi.isConnected())
     {
-      doc[F("stationip")] = formatIP(ipBuf, static_cast<uint32_t>(WiFi.localIP()));
-      doc[F("stationipsource")] = ip ? F("Static IP") : F("DHCP");
+      json[F("stationip")] = ipToCString(WiFi.localIP());
+      json[F("stationipsource")] = ip ? F("Static IP") : F("DHCP");
     }
   }
   else
-    doc[F("stationmode")] = F("off");
+    json[F("stationmode")] = F("off");
 
   uint8_t macBuf[6];
   char mac[18];
   WiFi.macAddress(macBuf);
   snprintf_P(mac, sizeof(mac), PSTR("%02X:%02X:%02X:%02X:%02X:%02X"), macBuf[0], macBuf[1], macBuf[2], macBuf[3], macBuf[4], macBuf[5]);
-  doc[F("mac")] = mac;
+  json[F("mac")] = mac;
 }
 
-bool WifiMan::appInit(bool reInit = false)
+bool WifiMan::appInit(bool reInit /* = false */)
 {
 
   // make changes saved to flash
@@ -338,38 +323,6 @@ bool WifiMan::appInit(bool reInit = false)
   return (ssid[0] ? WiFi.isConnected() : true);
 }
 
-const PROGMEM char *WifiMan::getHTMLContent(WebPageForPlaceHolder wp)
-{
-  switch (wp)
-  {
-  case status:
-    return status1htmlgz;
-    break;
-  case config:
-    return config1htmlgz;
-    break;
-  default:
-    return nullptr;
-    break;
-  };
-  return nullptr;
-};
-size_t WifiMan::getHTMLContentSize(WebPageForPlaceHolder wp)
-{
-  switch (wp)
-  {
-  case status:
-    return sizeof(status1htmlgz);
-    break;
-  case config:
-    return sizeof(config1htmlgz);
-    break;
-  default:
-    return 0;
-    break;
-  };
-  return 0;
-}
 
 void WifiMan::appInitWebServer(WebServer &server)
 {
@@ -392,19 +345,19 @@ void WifiMan::appInitWebServer(WebServer &server)
               }
               else
               {
-                JsonDocument doc;
-                doc["r"] = n;
-                JsonArray wnl = doc[F("wnl")].to<JsonArray>();
+                JsonDocument json;
+                json["r"] = n;
+                JsonArray wnl = json[F("wnl")].to<JsonArray>();
                 for (byte i = 0; i < n; i++)
                 {
                   JsonObject wnl0 = wnl.add<JsonObject>();
                   wnl0["SSID"] = WiFi.SSID(i);
                   wnl0["RSSI"] = WiFi.RSSI(i);
                 }
-                server.setContentLength(measureJson(doc));
+                server.setContentLength(measureJson(json));
                 server.send(200, F("text/json"), "");
                 WiFiClient client = server.client();
-                serializeJson(doc, client);
+                serializeJson(json, client);
                 WiFi.scanDelete();
               }
             });

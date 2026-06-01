@@ -4,8 +4,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="">
-    <title>Domochip</title>
+    <meta name="description" content="{{APP_MODEL}}">
+    <title>Domochip {{APP_MODEL}}</title>
 
     <link rel="stylesheet" href="pure-min.css" crossorigin="anonymous">
     <link rel="stylesheet" href="side-menu.css">
@@ -30,8 +30,6 @@
 </head>
 
 <body>
-    <div id="model" style="display: none;"></div> <!-- Should be filled in by status0.html -->
-
     <div id="layout">
         <!-- Menu toggle -->
         <a href="#menu" id="menuLink" class="menu-link">
@@ -42,7 +40,7 @@
         <div id="menu">
             <div class="pure-menu">
                 <div class="pure-menu-heading" style="padding-left:0.5em;">Domochip</div>
-                <div class="pure-menu-heading" style="padding-left:0.5em; padding-top: 0;" id="menuModel">Loading</div>
+                <div class="pure-menu-heading" style="padding-left:0.5em; padding-top: 0;" id="menuModel">{{APP_MODEL}}</div>
 
                 <ul class="pure-menu-list">
                     <li class="pure-menu-item" id="menuStatus"><a href="" class="pure-menu-link">Status</a></li>
@@ -57,13 +55,11 @@
                 <h1 id="mainHeader"></h1>
             </div>
 
-            <div class="content">
-                <div id="content0"></div>
-                <div id="content1"></div>
-                <div id="content2"></div>
-            </div>
+            <div class="content" id="content"></div>
         </div>
     </div>
+
+<!-- TEMPLATES -->
 
     <script>
         function $(selector, el = document) {
@@ -110,34 +106,30 @@
             xhr.send(data);
         }
 
-        function load(element, url, callback) {
-            request("GET", url, null, (response) => {
-                element.innerHTML = response;
-                const scriptList = element.getElementsByTagName('script');
-                for (const script of scriptList) {
-                    //Replace "QuerySelectorPrefix" aka "qsp" : allow script to search into the parent element
-                    script.innerHTML = script.innerHTML.replace(/qsp/g, `'#${element.id} '`);
-                    loadScript(script.innerHTML);
-                }
-                if (typeof callback === 'function') callback();
-            }, (error) => {
-                console.error(`Failed to load content from ${url}: ${error}`);
-            });
-        };
+        // Loads a page from an embedded <template> element into the target element.
+        // Scripts inside the template are executed via loadScript (scripts in innerHTML don't auto-execute).
+        function load(element, templateId) {
+            const tpl = document.getElementById(templateId);
+            element.innerHTML = tpl.innerHTML;
+            const scriptList = element.getElementsByTagName('script');
+            for (const script of scriptList) {
+                loadScript(script.innerHTML);
+            }
+        }
 
         function get(url, success, fail) {
             request("GET", url, null, success, fail);
-        };
+        }
 
         function getJSON(url, success, fail) {
             request("GET", url, null, function (response) {
                 success(JSON.parse(response));
             }, fail);
-        };
+        }
 
         function post(url, data, success, fail, timeout, uploadProgress) {
             request("POST", url, data, success, fail, timeout, uploadProgress);
-        };
+        }
 
         function convertFormDataToJson(formData) {
             const object = {};
@@ -197,20 +189,30 @@
             }, 1000);
         }
 
-        function autoDispatchModel() {
-            const modelElement = $("#model");
-            const observer = new MutationObserver(() => {
-                const modelText = modelElement.innerText;
-                if (modelText && modelText.length !== 0) {
-                    document.title = `Domochip ${modelText}`;
-                    $("meta[name='description']").content = modelText;
-                    $("#menuModel").innerText = modelText;
-                }
-            });
-
-            observer.observe(modelElement, { childList: true, subtree: true });
+        // Waits 2s then polls HEAD / every 2s until the device responds, then redirects to url.
+        // The initial 2s delay lets the device start rebooting before polling begins.
+        // Uses no-cors to allow cross-origin probes. Updates id="cd" with elapsed seconds.
+        // Redirects after maxMs regardless.
+        function redirectWhenReachable(url, maxMs) {
+            const start = Date.now();
+            const displayTimer = setInterval(() => {
+                const el = $('#cd');
+                if (el) el.innerText = Math.floor((Date.now() - start) / 1000);
+            }, 1000);
+            setTimeout(() => {
+                const pollTimer = setInterval(() => {
+                    if (Date.now() - start > maxMs) {
+                        clearInterval(displayTimer);
+                        clearInterval(pollTimer);
+                        location.assign(url);
+                        return;
+                    }
+                    fetch(url, { method: 'HEAD', mode: 'no-cors', cache: 'no-store' })
+                        .then(() => { clearInterval(displayTimer); clearInterval(pollTimer); location.assign(url); })
+                        .catch(() => {});
+                }, 2000);
+            }, 2000);
         }
-        autoDispatchModel();
 
         function triggerEvent(el, evtName) {
             var evt = new Event(evtName, {
@@ -222,41 +224,28 @@
 
         function clearMenuAndContent() {
             unloadScripts();
-            ["#menuStatus", "#menuConfig", "#menuFirmware"].forEach(item => { $(item).classList.remove("pure-menu-selected"); });
-            ["#content0", "#content1", "#content2"].forEach(item => { $(item).innerHTML = ''; });
-        };
+            document.querySelectorAll('#menu .pure-menu-item').forEach(item => item.classList.remove('pure-menu-selected'));
+            $('#content').innerHTML = '';
+        }
 
-        function handleMenuClick(menuId, headerText, contentMappings) {
+        function handleMenuClick(menuId, headerText, loadFn) {
             const menuElement = $(menuId);
             menuElement.addEventListener("click", (evt) => {
                 evt.preventDefault();
                 clearMenuAndContent();
                 menuElement.classList.add("pure-menu-selected");
                 $("#mainHeader").textContent = headerText;
-
-                for (const [contentId, url] of Object.entries(contentMappings)) {
-                    load($(contentId), url);
-                }
+                loadFn();
             });
         }
 
-        handleMenuClick("#menuStatus", "Status", {
-            "#content0": "/status0.html",
-            "#content1": "/status1.html",
-            "#content2": "/status2.html"
-        });
+        handleMenuClick("#menuStatus", "Status", () => load($('#content'), 'tpl-status'));
+        handleMenuClick("#menuConfig", "Config", () => load($('#content'), 'tpl-config'));
+        handleMenuClick("#menuFirmware", "Firmware", () => load($('#content'), 'tpl-fw'));
 
-        handleMenuClick("#menuConfig", "Config", {
-            "#content0": "/config0.html",
-            "#content1": "/config1.html",
-            "#content2": "/config2.html"
-        });
-
-        handleMenuClick("#menuFirmware", "Firmware", {
-            "#content0": "/fw.html"
-        });
-
-        triggerEvent($("#menuStatus"), 'click');
+        const savedTab = sessionStorage.getItem('activeTab');
+        sessionStorage.removeItem('activeTab');
+        triggerEvent($(savedTab) || $('#menuStatus'), 'click');
     </script>
 </body>
 

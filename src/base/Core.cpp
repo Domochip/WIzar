@@ -9,9 +9,9 @@
 #include "data/side-menu.js.gz.h"
 
 void Core::setConfigDefaultValues() {};
-bool Core::parseConfigJSON(JsonDocument &doc, bool fromWebPage = false) { return true; };
-void Core::fillConfigJSON(JsonDocument &doc, bool forSaveFile) {};
-void Core::fillStatusJSON(JsonDocument &doc)
+bool Core::parseConfigJSON(JsonVariant json, bool fromWebPage /* = false */) { return true; };
+void Core::fillConfigJSON(JsonVariant json, bool forSaveFile /* = false */) {};
+void Core::fillStatusJSON(JsonVariant json)
 {
   char sn[9];
 #ifdef ESP8266
@@ -21,56 +21,30 @@ void Core::fillStatusJSON(JsonDocument &doc)
 #endif
   unsigned long minutes = millis() / 60000;
 
-  doc[F("manufacturer")] = CUSTOM_APP_MANUFACTURER;
-  doc[F("model")] = CUSTOM_APP_MODEL;
-  doc[F("sn")] = sn;
-  doc[F("baseversion")] = BASE_VERSION;
-  doc[F("version")] = VERSION;
+  json[F("manufacturer")] = CUSTOM_APP_MANUFACTURER;
+  json[F("model")] = CUSTOM_APP_MODEL;
+  json[F("sn")] = sn;
+  json[F("baseversion")] = BASE_VERSION;
+  json[F("version")] = VERSION;
   char uptime[12];
   snprintf_P(uptime, sizeof(uptime), PSTR("%dd%dh%dm"), (byte)(minutes / 1440), (byte)(minutes / 60 % 24), (byte)(minutes % 60));
-  doc[F("uptime")] = uptime;
-  doc[F("freeheap")] = ESP.getFreeHeap();
+  json[F("uptime")] = uptime;
+  json[F("freeheap")] = ESP.getFreeHeap();
 #ifdef ESP8266
-  doc[F("freestack")] = ESP.getFreeContStack();
-  doc[F("flashsize")] = ESP.getFlashChipRealSize();
+  json[F("freestack")] = ESP.getFreeContStack();
+  json[F("flashsize")] = ESP.getFlashChipRealSize();
 
   uint32_t crashCount = CrashSaver::count();
-  doc[F("crashcount")] = crashCount;
+  json[F("crashcount")] = crashCount;
 #else
-  doc[F("freestack")] = uxTaskGetStackHighWaterMark(nullptr);
-  doc[F("crashcount")] = 0;
+  json[F("freestack")] = uxTaskGetStackHighWaterMark(nullptr);
+  json[F("crashcount")] = 0;
 #endif
 }
-bool Core::appInit(bool reInit = false)
+bool Core::appInit(bool reInit /* = false */)
 {
   return true;
 };
-const PROGMEM char *Core::getHTMLContent(WebPageForPlaceHolder wp)
-{
-  switch (wp)
-  {
-  case status:
-    return status0htmlgz;
-    break;
-  case config:
-    return config0htmlgz;
-    break;
-  };
-  return nullptr;
-}
-size_t Core::getHTMLContentSize(WebPageForPlaceHolder wp)
-{
-  switch (wp)
-  {
-  case status:
-    return sizeof(status0htmlgz);
-    break;
-  case config:
-    return sizeof(config0htmlgz);
-    break;
-  };
-  return 0;
-}
 void Core::appInitWebServer(WebServer &server)
 {
   // root is index
@@ -80,6 +54,23 @@ void Core::appInitWebServer(WebServer &server)
               SERVER_KEEPALIVE_FALSE()
               server.sendHeader(F("Content-Encoding"), F("gzip"));
               server.send_P(200, PSTR("text/html"), indexhtmlgz, sizeof(indexhtmlgz));
+            });
+
+  // favicon.ico - return 204 so browsers don't retry on every load
+  server.on(F("/favicon.ico"), HTTP_GET,
+            [&server]()
+            {
+              SERVER_KEEPALIVE_FALSE()
+              server.sendHeader(F("Cache-Control"), F("max-age=604800, public"));
+              server.send(204);
+            });
+
+  // HEAD / is used to poll device availability
+  server.on("/", HTTP_HEAD,
+            [&server]()
+            {
+              SERVER_KEEPALIVE_FALSE()
+              server.send(200);
             });
 
   // Ressources URLs
@@ -110,26 +101,18 @@ void Core::appInitWebServer(WebServer &server)
               server.send_P(200, PSTR("text/javascript"), sidemenujsgz, sizeof(sidemenujsgz));
             });
 
-  server.on(F("/fw.html"), HTTP_GET,
-            [this, &server]()
-            {
-              SERVER_KEEPALIVE_FALSE()
-              server.sendHeader(F("Content-Encoding"), F("gzip"));
-              server.send_P(200, PSTR("text/html"), fwhtmlgz, sizeof(fwhtmlgz));
-            });
-
   // Get Latest Update Info ---------------------------------------------------------
   server.on(
       F("/glui"), HTTP_GET,
       [this, &server]()
       {
         SERVER_KEEPALIVE_FALSE()
-        JsonDocument doc;
-        fillLatestUpdateInfoJson(doc, true);
-        server.setContentLength(measureJson(doc));
+        JsonDocument json;
+        fillLatestUpdateInfoJson(json, true);
+        server.setContentLength(measureJson(json));
         server.send(200, F("application/json"), "");
         WiFiClient client = server.client();
-        serializeJson(doc, client);
+        serializeJson(json, client);
       });
 
   // Update Firmware from Github ----------------------------------------------
@@ -256,7 +239,7 @@ void Core::appInitWebServer(WebServer &server)
               server.sendHeader(F("Content-Disposition"), F("attachment; filename=\"crashes.txt\""));
               server.send(200, F("text/plain"), "");
               CrashSaver::iterateCrashLogFiles([&server](uint32_t, const char *fileName)
-                                                   {
+                                               {
                 File f = LittleFS.open(fileName, "r");
                 if (f) {
                   server.sendContent(F("--- "));
