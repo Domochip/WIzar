@@ -11,7 +11,7 @@ void WIzar::setConfigDefaultValues()
 
 //------------------------------------------
 // Parse JSON object into configuration properties
-bool WIzar::parseConfigJSON(JsonDocument &doc, bool fromWebPage = false)
+bool WIzar::parseConfigJSON(JsonVariant json, bool fromWebPage /* = false*/)
 {
   // Be carefull about the type of the properties
   // when Json is coming from web page (fromWebPage = true), all properties are string
@@ -36,20 +36,20 @@ bool WIzar::parseConfigJSON(JsonDocument &doc, bool fromWebPage = false)
 
 //------------------------------------------
 // Generate JSON from configuration properties
-void WIzar::fillConfigJSON(JsonDocument &doc, bool forSaveFile)
+void WIzar::fillConfigJSON(JsonVariant json, bool forSaveFile /* = false*/)
 {
   // TODO
-  // doc["p1"] = property1;
-  // doc["p2"] = property2;
+  // json["p1"] = property1;
+  // json["p2"] = property2;
 }
 
 //------------------------------------------
 // Generate JSON of application status
-void WIzar::fillStatusJSON(JsonDocument &doc)
+void WIzar::fillStatusJSON(JsonVariant json)
 {
   // TODO
-  // doc["p1"] = property1;
-  // doc["p2"] = property2;
+  // json["p1"] = property1;
+  // json["p2"] = property2;
 }
 
 //------------------------------------------
@@ -59,43 +59,6 @@ bool WIzar::appInit(bool reInit)
   _izarWmbusReader.init(_meterId);
 
   return true;
-}
-
-//------------------------------------------
-// Return HTML Code to insert into Status Web page
-const PROGMEM char *WIzar::getHTMLContent(WebPageForPlaceHolder wp)
-{
-  switch (wp)
-  {
-  case status:
-    return status2htmlgz;
-    break;
-  case config:
-    return config2htmlgz;
-    break;
-  default:
-    return nullptr;
-    break;
-  };
-  return nullptr;
-}
-
-// and his Size
-size_t WIzar::getHTMLContentSize(WebPageForPlaceHolder wp)
-{
-  switch (wp)
-  {
-  case status:
-    return sizeof(status2htmlgz);
-    break;
-  case config:
-    return sizeof(config2htmlgz);
-    break;
-  default:
-    return 0;
-    break;
-  };
-  return 0;
 }
 
 //------------------------------------------

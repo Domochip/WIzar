@@ -5,11 +5,6 @@
 #include "base/MQTTMan.h"
 #include "base/Application.h"
 
-const char appDataPredefPassword[] PROGMEM = "ewcXoCt4HHjZUvY1";
-
-#include "data/status2.html.gz.h"
-#include "data/config2.html.gz.h"
-
 #include <izar_wmbus.h>
 
 class WIzar : public Application
@@ -50,12 +45,10 @@ private:
   MQTTMan _mqttMan;
 
   void setConfigDefaultValues();
-  bool parseConfigJSON(JsonDocument &doc, bool fromWebPage);
-  void fillConfigJSON(JsonDocument &doc, bool forSaveFile);
-  void fillStatusJSON(JsonDocument &doc);
+  bool parseConfigJSON(JsonVariant json, bool fromWebPage = false);
+  void fillConfigJSON(JsonVariant json, bool forSaveFile = false);
+  void fillStatusJSON(JsonVariant json);
   bool appInit(bool reInit);
-  const PROGMEM char *getHTMLContent(WebPageForPlaceHolder wp);
-  size_t getHTMLContentSize(WebPageForPlaceHolder wp);
   void appInitWebServer(WebServer &server);
   void appRun();
 

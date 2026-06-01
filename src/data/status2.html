@@ -1,12 +1,8 @@
-<div id="applicationName" style="display: none;">WirelessIzar</div>
-<div id="shortApplicationName" style="display: none;">WIzar</div>
-
-<h2 class="content-subhead">WirelessIzar<span id="l"><h6 style="display:inline"><b> Loading...</b></h6></span></h2>
+<h2 class="content-subhead">WIzar<span id="l"><h6 style="display:inline"><b> Loading...</b></h6></span></h2>
 <span id="todo"></span>
 
 <script>
-    //QuerySelector Prefix is added by load function to know into what element queySelector need to look for
-    //var qsp = '#content1 ';
+    // qsp is substituted at build time by pio_pre_build_spa.py — var qsp = '#content2 ';
 
     getJSON("/gs"+qsp[8], 
         function(GS){
