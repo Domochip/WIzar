@@ -1,149 +1,69 @@
-<h2 class="content-subhead">Izar<span id="l"><h6 style="display:inline"><b> Loading...</b></h6></span></h2>
-<form class="pure-form pure-form-aligned" id='f'>
-    <fieldset>
-
-    <h3 class="content-subhead">Home Automation</h3>
-
-    <div class="pure-control-group">
-        <label for="haproto">Type</label>
-        <select id='haproto' name='haproto'>
-            <option value="0">Disabled</option>
-            <option value="1">MQTT</option>
-        </select>
-    </div>
-
-    <div id='hae' style='display:none'>
-
-        <div class="pure-control-group">
-            <label for="hahost">Hostname</label>
-            <input type='text' id='hahost' name='hahost' maxlength='64' pattern='[A-Za-z0-9-.]+' size='50' placeholder="IP or DNS Name">
-        </div>
-        <div class="pure-control-group">
-            <label for="haupperiod">Upload Period</label>
-            <input type='number' id='haupperiod' name='haupperiod' min='15' max='65535' placeholder="(in seconds)">
-        </div>
-
-        <div id='hame'>
-
-            <div class="pure-control-group">
-                <label for="hamtype">Type</label>
-                <select id='hamtype' name='hamtype'>
-                    <option value="0">Generic</option>
+<!-- one form (#f, saved as /sc2) -->
+<form id="f" class="stack">
+    <div class="card">
+        <div class="card-h"><h2>Home Automation<span id="l" class="ld">Loading...</span></h2></div>
+        <div class="card-b fields">
+            <div class="field">
+                <label for="haproto">Protocol</label>
+                <select id="haproto" name="haproto">
+                    <option value="0">Disabled</option>
+                    <option value="1">MQTT</option>
                 </select>
-                <span id="hamtype0i" name="hamtype0i" class="infotip">?</span>
-            </div>
-            <div class="pure-control-group" id="hamtype0div" name="hamtype0div" style="display:none;">
-                <label></label>
-                <div class="infotipdiv">
-                    Published topics : <br>
-                    <b>/$meterId$</b> : payload is meter value<br>
-                </div>
             </div>
 
-            <div class="pure-control-group">
-                <label for="hamport">Port</label>
-                <input type='number' id='hamport' name='hamport' min='1' max='65535'>
-            </div>
-            <div class="pure-control-group">
-                <label for="hamu">Username</label>
-                <input type='text' id='hamu' name='hamu' maxlength='64' placeholder="optional">
-            </div>
-            <div class="pure-control-group">
-                <label for="hamp">Password</label>
-                <input type='password' id='hamp' name='hamp' maxlength='64' placeholder="optional">
-            </div>
-
-            <div id='hamgbte'>
-                <div class="pure-control-group">
-                    <label for="hamgbt">Base Topic</label>
-                    <input type='text' id='hamgbt' name='hamgbt' maxlength='64'>
-                    <span id="hamgbti" name="hamgbti" class="infotip">?</span>
-                </div>
-
-                <div class="pure-control-group" id="hamgbtidiv" name="hamgbtidiv" style="display:none;">
-                    <label></label>
-                    <div class="infotipdiv">
-                        Base Topic placeholders : <br>
-                        <b>$sn$</b> : Serial Number of this device<br>
-                        <b>$mac$</b> : WiFi MAC address of this device<br>
-                        <b>$model$</b> : Model of this device<br>
-                        Ex : DomoChip/<b>$sn$</b> or <b>$model$</b>/<b>$mac$</b>
+            <!-- MQTT settings: disabled when MQTT is off (neither sent nor validated) -->
+            <div class="reveal" data-when="haproto=1"><div><fieldset class="inner fields" disabled>
+                <div class="row2">
+                    <div class="field">
+                        <label for="hahost">Broker</label>
+                        <input type="text" id="hahost" name="hahost" required maxlength="64" pattern="[A-Za-z0-9\-.]+" placeholder="IP or DNS name" class="mono">
+                    </div>
+                    <div class="field">
+                        <label for="hamport">Port</label>
+                        <input type="number" id="hamport" name="hamport" min="1" max="65535" placeholder="1883" class="mono">
                     </div>
                 </div>
-            </div>
+                <div class="row2">
+                    <div class="field">
+                        <label for="hamu">Username</label>
+                        <input type="text" id="hamu" name="hamu" maxlength="64" placeholder="optional">
+                    </div>
+                    <div class="field">
+                        <label for="hamp">Password</label>
+                        <div class="pw">
+                            <input type="password" id="hamp" name="hamp" maxlength="64" placeholder="optional" autocomplete="new-password">
+                            <button type="button" title="Show / hide" aria-label="Show password" aria-pressed="false">
+                                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="haupperiod">Upload period</label>
+                    <input type="number" id="haupperiod" name="haupperiod" min="15" max="65535" class="mono">
+                    <div class="help">In seconds.</div>
+                </div>
+                <div class="field">
+                    <label for="hamtype">Type</label>
+                    <select id="hamtype" name="hamtype">
+                        <option value="0">Generic</option>
+                    </select>
+                    <div class="help">Published topics: <span class="mono">/$meterId$</span>, payload is the meter value.</div>
+                </div>
+                <div class="field" data-when="hamtype=0">
+                    <label for="hamgbt">Base topic</label>
+                    <input type="text" id="hamgbt" name="hamgbt" required maxlength="64" class="mono">
+                    <div class="help">Placeholders: <b>$sn$</b> serial number, <b>$mac$</b> MAC address, <b>$model$</b> model. Ex: <span class="mono">DomoChip/$sn$</span></div>
+                </div>
+            </fieldset></div></div>
         </div>
     </div>
-
-        <div class="pure-controls">
-            <input type='submit' value='Save' class="pure-button pure-button-primary" disabled>
-        </div>
-    </fieldset>
 </form>
-<span id='r'></span>
 
 <script>
-    // qsp is substituted at build time by pio_pre_build_spa.py — var qsp = '#content2 ';
+    // Runs as this part's init function (see registerPart in index_template.html):
+    //   root : this part's <div data-part> element, query it with $('#x', root)
+    //   id   : this part's id ('2'), used in API endpoints like '/gc' + id
 
-    $(qsp+"#haproto").addEventListener('change',function(){
-        switch($(qsp+"#haproto").value){
-            case "0":
-                $(qsp+"#hae").style.display='none';
-                break;
-            case "1":
-                $(qsp+"#hae").style.display='';
-                $(qsp+"#hame").style.display='';
-                break;
-        }
-    });
-
-    $(qsp+"#hamtype").addEventListener('change',function(){
-        switch($(qsp+"#hamtype").value){
-            case "0":
-                $(qsp+"#hamgbte").style.display='';
-                $(qsp+"#hamtype0i").style.display='';
-                break;
-        }
-    });
-    $(qsp+"#hamtype0i").addEventListener('click',function(){
-        $(qsp+"#hamtype0div").style.display=($(qsp+"#hamtype0div").style.display==''?'none':'');
-    });
-    $(qsp+"#hamgbti").addEventListener('click',function(){
-        $(qsp+"#hamgbtidiv").style.display=($(qsp+"#hamgbtidiv").style.display==''?'none':'');
-    });
-
-    $(qsp+"#f").addEventListener('submit',function(event){
-        $(qsp+"#r").innerHTML="Saving Configuration...";
-        post("/sc"+qsp[8],
-            new FormData($(qsp+"#f")),
-            function(){ 
-                $(qsp+"#f").style.display='none';
-
-                $(qsp+'#r').innerHTML='<h3><b>Configuration saved <span style="color: green;">successfully</span>.</b></h3>This page will be reloaded in <span id="cd">5</span>sec.';
-                runScript('var count=4;var cdi=setInterval(function(){$("#cd").innerText=count;if(!count){clearInterval(cdi);location.reload();}count--;},1000);');
-            },
-            function(){
-                $(qsp+'#r').innerHTML='<h3><b>Configuration <span style="color: red;">error</span>.</b></h3>';
-            }
-        );
-        event.preventDefault();
-    });
-
-    getJSON("/gc"+qsp[8],
-        function(GC){
-            for(k in GC){
-                if($(qsp+'#'+k)){
-                    if($(qsp+'#'+k).type!='checkbox') $(qsp+'#'+k).value=GC[k];
-                    else $(qsp+'#'+k).checked=GC[k];
-
-                    triggerEvent($(qsp+'#'+k),'change');
-                }
-            }
- 
-            $(qsp+"#f input[type=submit]").disabled=false;
-            fadeOut($(qsp+"#l"));
-        },
-        function(){
-            $(qsp+"#l").innerHTML='<h6 style="display:inline;color:red;"><b> Failed</b></h6>';
-        }
-    );
+    configForm(root, id);
 </script>

@@ -40,7 +40,6 @@ private:
 
   HomeAutomation _ha;
   int _haSendResult = 1;
-  WiFiClient _wifiClient;
 
   MQTTMan _mqttMan;
 
@@ -48,7 +47,7 @@ private:
   bool parseConfigJSON(JsonVariant json, bool fromWebPage = false);
   void fillConfigJSON(JsonVariant json, bool forSaveFile = false);
   void fillStatusJSON(JsonVariant json);
-  bool appInit(bool reInit);
+  bool appInit(bool reInit = false);
   void appInitWebServer(WebServer &server);
   void appRun();
 

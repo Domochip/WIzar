@@ -1,18 +1,14 @@
-<h2 class="content-subhead">WIzar<span id="l"><h6 style="display:inline"><b> Loading...</b></h6></span></h2>
-<span id="todo"></span>
+<div class="card">
+    <div class="card-h"><h2>Izar<span id="l" class="ld">Loading...</span></h2></div>
+    <div class="card-b">
+        <!-- TODO: meter values, filled by key from fillStatusJSON: <span data-k="key"></span> -->
+    </div>
+</div>
 
 <script>
-    // qsp is substituted at build time by pio_pre_build_spa.py — var qsp = '#content2 ';
+    // Runs as this part's init function (see registerPart in index_template.html):
+    //   root : this part's <div data-part> element, query it with $('#x', root)
+    //   id   : this part's id ('2'), used in API endpoints like '/gs' + id
 
-    getJSON("/gs"+qsp[8], 
-        function(GS){
-            for(k in GS){
-                if((e = $(qsp+'#' + k)) != undefined) e.innerHTML = GS[k];
-            }
-            fadeOut($(qsp+'#l'));
-        },
-        function(){
-            $(qsp+'#l').innerHTML='<h4 style="display:inline;color:red;"><b> Failed</b></h4>';
-        }
-    );
+    loadStatus(root, id);
 </script>
