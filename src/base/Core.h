@@ -11,6 +11,11 @@
 class Core : public Application
 {
 private:
+  // Configuration Properties
+  char ntpTimezone[64 + 1] = {0};
+  char ntpServer[64 + 1] = {0}; // empty: pool.ntp.org (used by SNTP without copy, see TimeManager::setServer)
+  char webPassword[64 + 1] = {0};
+
   void setConfigDefaultValues();
   bool parseConfigJSON(JsonVariant json, bool fromWebPage = false);
   void fillConfigJSON(JsonVariant json, bool forSaveFile = false);
@@ -21,6 +26,10 @@ private:
 
 public:
   Core() : Application(CoreApp) {};
+  static const char *getSerialNumber();
+  // to be called before any other web server initialization
+  void initWebAuth(WebServer &server);
+  void mqttAddHassEntities(HassDevice &hassDevice) override;
 };
 
 #endif

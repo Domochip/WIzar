@@ -1,50 +1,96 @@
-<h2 class="content-subhead">System</h2>
-
-<form class="pure-form pure-form-aligned" id='f0' method='POST' action='/rbt'>
-    <fieldset>
-        <div class="pure-controls">
-            <input type='submit' name='subRbt' id='subRbt' value='Reboot' class="pure-button pure-button-primary"
-                style="background: rgb(223, 117, 20);">
+<div class="card">
+    <div class="card-h"><h2>System<span id="l" class="ld">Loading...</span></h2><span class="sub">Time, region &amp; access</span></div>
+    <form class="card-b fields" id="f">
+        <div class="field">
+            <label for="tz">Timezone</label>
+            <select id="tz" name="tz"></select>
+            <div class="help">Local time is synchronised over NTP once WiFi is connected.</div>
         </div>
-    </fieldset>
-</form>
-<form class="pure-form pure-form-aligned" id='f0b' method='POST' action='/rbtrsc'>
-    <fieldset>
-        <div class="pure-controls">
-            <input type='submit' name='subRbtRsc' id='subRbtRsc' value='Reboot in Rescue Mode'
-                class="pure-button pure-button-primary" style="background: rgb(202, 60, 60);">
+        <div class="field">
+            <label for="ntps">NTP server</label>
+            <input type="text" id="ntps" name="ntps" maxlength="64" pattern="[A-Za-z0-9\-.]+" placeholder="pool.ntp.org" class="mono">
+            <div class="help">IP address or DNS name. Leave empty to use pool.ntp.org.</div>
         </div>
-    </fieldset>
-</form>
-<span id='r'></span>
+        <div class="field">
+            <label for="wp">Web password</label>
+            <div class="pw">
+                <input type="password" id="wp" name="wp" maxlength="64" autocomplete="new-password">
+                <button type="button" title="Show / hide" aria-label="Show password" aria-pressed="false">
+                    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+            </div>
+            <div class="help">Asked when opening these pages from your network, with the user name <b class="mono">admin</b>. Leave empty to open them without password.</div>
+        </div>
+    </form>
+</div>
 
 <script>
-    // qsp is substituted at build time by pio_pre_build_spa.py — var qsp = '#content0 ';
+    // Runs as this part's init function (see registerPart in index_template.html):
+    //   root : this part's <div data-part> element, query it with $('#x', root)
+    //   id   : this part's id ('0'), used in API endpoints like '/gs' + id
 
-    function postFailed() {
-        $(qsp + '#r').innerHTML = '<span style="color: red;"><b>Failed</b></span>';
-        $(qsp + '#f0').reset();
-        $(qsp + '#f0b').reset();
-        $(qsp + '#subRbt').disabled = false;
-        $(qsp + '#subRbtRsc').disabled = false;
-    };
+    // Populate timezone dropdown
+    function populateTimezones() {
+        // Timezone data: display name | POSIX TZ string
+        const TIMEZONE_DATA = [
+            'Africa/Cairo|EET-2',
+            'Africa/Johannesburg|SAST-2',
+            'Africa/Lagos|WAT-1',
+            'Africa/Nairobi|EAT-3',
+            'America/Anchorage|AKST9AKDT,M3.2.0,M11.1.0',
+            'America/Buenos_Aires|ART3',
+            'America/Chicago|CST6CDT,M3.2.0,M11.1.0',
+            'America/Denver|MST7MDT,M3.2.0,M11.1.0',
+            'America/Los_Angeles|PST8PDT,M3.2.0,M11.1.0',
+            'America/Mexico_City|CST6CDT,M4.1.0,M10.5.0',
+            'America/New_York|EST5EDT,M3.2.0,M11.1.0',
+            'America/Sao_Paulo|BRST3BRDT,M10.3.0/0,M2.3.0/0',
+            'America/Toronto|EST5EDT,M3.2.0,M11.1.0',
+            'Asia/Bangkok|ICT-7',
+            'Asia/Dubai|GST-4',
+            'Asia/Hong_Kong|HKT-8',
+            'Asia/Seoul|KST-9',
+            'Asia/Shanghai|CST-8',
+            'Asia/Tokyo|JST-9',
+            'Australia/Brisbane|AEST-10',
+            'Australia/Melbourne|AEST-10AEDT,M10.1.0,M4.1.0/3',
+            'Australia/Sydney|AEST-10AEDT,M10.1.0,M4.1.0/3',
+            'Europe/Amsterdam|CET-1CEST,M3.5.0,M10.5.0/3',
+            'Europe/Athens|EET-2EEST,M3.5.0/3,M10.5.0/4',
+            'Europe/Berlin|CET-1CEST,M3.5.0,M10.5.0/3',
+            'Europe/Brussels|CET-1CEST,M3.5.0,M10.5.0/3',
+            'Europe/Budapest|CET-1CEST,M3.5.0,M10.5.0/3',
+            'Europe/Helsinki|EET-2EEST,M3.5.0/3,M10.5.0/4',
+            'Europe/Istanbul|EET-2EEST,M3.5.0/3,M10.5.0/4',
+            'Europe/London|GMT0BST,M3.5.0/1,M10.5.0',
+            'Europe/Madrid|CET-1CEST,M3.5.0,M10.5.0/3',
+            'Europe/Paris|CET-1CEST,M3.5.0,M10.5.0/3',
+            'Europe/Prague|CET-1CEST,M3.5.0,M10.5.0/3',
+            'Europe/Rome|CET-1CEST,M3.5.0,M10.5.0/3',
+            'Europe/Stockholm|CET-1CEST,M3.5.0,M10.5.0/3',
+            'Europe/Vienna|CET-1CEST,M3.5.0,M10.5.0/3',
+            'Europe/Warsaw|CET-1CEST,M3.5.0,M10.5.0/3',
+            'Pacific/Auckland|NZST-12NZDT,M9.5.0,M4.1.0/3',
+            'Pacific/Honolulu|HST10',
+            'UTC|UTC0',
+        ];
 
-    function handleSubmit(event, url, successMessage, targetUrl) {
-        event.preventDefault();
-        $(qsp + '#subRbt').disabled = true;
-        $(qsp + '#subRbtRsc').disabled = true;
+        const select = $('#tz', root);
+        const defaultValue = 'Europe/Paris|CET-1CEST,M3.5.0,M10.5.0/3';
 
-        post(url, null, function () {
-            $(qsp + '#r').innerHTML = `<h3><span style="color: green;"><b>Done</b></span> ${successMessage} Waiting for device... <span id="cd">0</span>s</h3>`;
-            loadScript('redirectWhenReachable("' + targetUrl + '", 30000);');
-        }, postFailed);
+        TIMEZONE_DATA.forEach(tz => {
+            const [displayName, posixString] = tz.split('|');
+            const option = document.createElement('option');
+            option.value = tz; // Full value: displayName|posixString
+            option.textContent = displayName;
+            if (tz === defaultValue) {
+                option.selected = true;
+            }
+            select.appendChild(option);
+        });
     }
 
-    $(qsp + "#f0").addEventListener('submit', function (evt) {
-        handleSubmit(evt, '/rbt', 'System will reboot shortly.', location.origin);
-    });
-
-    $(qsp + "#f0b").addEventListener('submit', function (evt) {
-        handleSubmit(evt, '/rbt?rescue=true', 'System will reboot shortly in RESCUE MODE. You\'ll need to connect to module WiFi.', 'http://192.168.4.1');
-    });
+    // Timezone options must exist before the configuration is loaded into the form
+    populateTimezones();
+    configForm(root, id);
 </script>

@@ -7,85 +7,145 @@
     <meta name="description" content="{{APP_MODEL}}">
     <title>Domochip {{APP_MODEL}}</title>
 
-    <link rel="stylesheet" href="pure-min.css" crossorigin="anonymous">
-    <link rel="stylesheet" href="side-menu.css">
-    <style>
-        .infotip {
-            background: #1Cb841;
-            padding: 0.3em 0.3em;
-            border-radius: 3px;
-            color: #fff;
-            font-weight: bold;
-        }
-
-        .infotipdiv {
-            background: #1Cb841;
-            padding: 0.3em 1em;
-            border-radius: 3px;
-            color: #fff;
-            margin-bottom: 0.5em;
-            display: inline-block;
-        }
-    </style>
+    <!-- favicon: the header logo, set by the script at the bottom (data: here so browsers don't request /favicon.ico) -->
+    <link rel="icon" id="favicon" href="data:,">
+    <!-- ?v= changes with base.css content: a new firmware never uses a stale cached stylesheet -->
+    <link rel="stylesheet" href="base.css?v={{CSS_HASH}}">
+    <script>
+        // theme on <html>: data-theme "light" or "dark", applied before rendering to avoid a flash.
+        // The one forced by the header button (remembered by this browser, see below), else the OS one, followed when it changes
+        (function () {
+            const os = matchMedia('(prefers-color-scheme: dark)');
+            const apply = () => {
+                let forced = '';
+                try { forced = localStorage.getItem('theme') || ''; } catch (e) { }
+                document.documentElement.dataset.theme = forced || (os.matches ? 'dark' : 'light');
+            };
+            apply();
+            os.addEventListener('change', apply);
+        })();
+    </script>
 </head>
 
 <body>
-    <div id="layout">
-        <!-- Menu toggle -->
-        <a href="#menu" id="menuLink" class="menu-link">
-            <!-- Hamburger icon -->
-            <span></span>
-        </a>
-
-        <div id="menu">
-            <div class="pure-menu">
-                <div class="pure-menu-heading" style="padding-left:0.5em;">Domochip</div>
-                <div class="pure-menu-heading" style="padding-left:0.5em; padding-top: 0;" id="menuModel">{{APP_MODEL}}</div>
-
-                <ul class="pure-menu-list">
-                    <li class="pure-menu-item" id="menuStatus"><a href="" class="pure-menu-link">Status</a></li>
-                    <li class="pure-menu-item" id="menuConfig"><a href="" class="pure-menu-link">Config</a></li>
-                    <li class="pure-menu-item" id="menuFirmware"><a href="" class="pure-menu-link">Firmware</a></li>
-                </ul>
-            </div>
+    <header class="top">
+        <div class="top-in">
+            <!-- Domochip logo, also used as favicon -->
+            <div class="logo" id="logo"><svg role="img" aria-label="Domochip" xmlns="http://www.w3.org/2000/svg" viewBox="211 200 640 640"><defs><linearGradient id="dclogo-bg" x2="1" y2="1"><stop offset="0" stop-color="#2f6fed"/><stop offset="1" stop-color="#7a5af8"/></linearGradient></defs><rect x="211" y="200" width="640" height="640" rx="80" fill="url(#dclogo-bg)"/><g fill="none" stroke="#f4f4ee"><path stroke-width="32" d="M314 405V254h231a269 269 0 0 1 0 538H314V640"/><path stroke-width="28" d="M575 330a198 198 0 0 1 0 386"/><rect stroke-width="32" x="461" y="448" width="136" height="148" rx="14"/><path stroke-width="16" d="M256 440h66M256 492h66M256 545h66M256 598h66M378 322v83M378 718v-78"/></g><g fill="#f4f4ee"><circle cx="386" cy="322" r="22"/><circle cx="494" cy="322" r="25"/><circle cx="386" cy="718" r="22"/><circle cx="494" cy="718" r="25"/><circle cx="252" cy="440" r="16"/><circle cx="252" cy="492" r="16"/><circle cx="252" cy="545" r="16"/><circle cx="252" cy="598" r="16"/><circle cx="748" cy="252" r="18"/><path d="M420 380h20v20h-20zM390 432h20v20h-20zM390 485h20v20h-20zM390 537h20v20h-20zM390 590h20v20h-20zM420 642h20v20h-20z"/></g><path fill="#f4f4ee" fill-opacity=".5" d="M465 380h20v20h-20zM508 380h20v20h-20zM550 380h20v20h-20zM590 380h20v20h-20zM465 642h20v20h-20zM508 642h20v20h-20zM550 642h20v20h-20zM590 642h20v20h-20zM345 432h20v20h-20zM345 485h20v20h-20zM345 537h20v20h-20zM345 590h20v20h-20zM640 490h20v20h-20zM640 542h20v20h-20z"/></svg></div>
+            <div class="ident"><h1>{{APP_MODEL}}</h1><span id="host">Domochip</span></div>
+            <nav class="tabs" aria-label="Pages">
+                <button type="button" class="tab" id="menuStatus">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Overview</button>
+                <!-- APP_TABS -->
+                <button type="button" class="tab" id="menuConfig">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Settings</button>
+                <button type="button" class="tab" id="menuFirmware">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>Firmware</button>
+            </nav>
+            <button type="button" class="icon-btn" id="theme" title="Light / dark theme" aria-label="Light / dark theme">
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+            </button>
         </div>
+    </header>
 
-        <div id="main">
-            <div class="header">
-                <h1 id="mainHeader"></h1>
-            </div>
-
-            <div class="content" id="content"></div>
+    <!-- Outside #content so it stays visible on every page; shown/hidden by the Overview page (status1.html) -->
+    <div class="banner" id="connectedToAP" hidden>
+        <div>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+            <span>Access point is still active. Disconnect devices from the <b id="apName"></b> network so the module can reconnect to your WiFi.</span>
+            <button type="button" class="btn sm ghost" id="apDismiss">Dismiss</button>
         </div>
     </div>
 
-<!-- TEMPLATES -->
+    <!-- shown when a config answer says the module is in Recovery Mode (see configForm) -->
+    <div class="banner" id="recoveryBanner" hidden>
+        <div>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+            <span><b>Recovery Mode:</b> the WiFi network connection and the web password are off. Saving settings brings the module back to normal operation.</span>
+        </div>
+    </div>
+
+    <main>
+        <div id="content"></div>
+    </main>
+
+    <div class="savebar" id="savebar">
+        <span id="savebarText">Unsaved changes</span>
+        <button type="button" class="btn ghost sm" id="discardBtn">Discard</button>
+        <button type="button" class="btn primary sm" id="saveBtn">Save &amp; apply</button>
+    </div>
+
+    <div class="overlay" id="overlay" hidden>
+        <div class="ov-card">
+            <div class="ring"></div>
+            <h3 id="ovTitle"></h3>
+            <p id="ovText"></p>
+            <div class="secs">Waiting for device... <span id="cd">0</span>s</div>
+        </div>
+    </div>
+
+    <!-- confirmation dialog, see confirmDialog() -->
+    <dialog class="dialog" id="dialog">
+        <h3 id="dlgTitle"></h3>
+        <div id="dlgBody"></div>
+        <div class="dlg-actions">
+            <button type="button" class="btn" id="dlgCancel">Cancel</button>
+            <button type="button" class="btn primary" id="dlgOk"></button>
+        </div>
+    </dialog>
+
+    <div class="toasts" id="toasts" role="status"></div>
 
     <script>
         function $(selector, el = document) {
             return el.querySelector(selector);
         }
-    </script>
-    <script src="side-menu.js"></script>
-    <script>
-        const loadedScripts = new Set();
 
-        function loadScript(code) {
-            const script = document.createElement('script');
-            const blob = new Blob([code], { type: 'application/javascript' });
-            const url = URL.createObjectURL(blob);
-            script.src = url;
-            script.onload = () => URL.revokeObjectURL(url);
-            document.head.appendChild(script);
-            loadedScripts.add(script);
+        // Page parts: each HTML fragment's markup is wrapped in <div data-part="ID"> inside a <template>,
+        // and its script is registered at build time (pio_pre_build_spa.py) as an init function:
+        //   registerPart(templateId, id, function (root, id) { ... return optionalCleanup; });
+        // Init functions of each page, by template id: { "tpl-status": [{ id: "0", init }, ...], ... }
+        const pageInits = {};
+        let cleanups = [];
+
+        function registerPart(templateId, id, init) {
+            (pageInits[templateId] ||= []).push({ id, init });
         }
 
-        function unloadScripts() {
-            loadedScripts.forEach(script => {
-                if (script.src) { URL.revokeObjectURL(script.src); }
-                document.head.removeChild(script);
+        // Application tabs (src/data files starting with <!-- tab: Title -->), declared at build time:
+        //   appTab('#menuChrono', 'tpl-chrono');
+        const appTabs = [];
+        function appTab(tabId, templateId) {
+            appTabs.push([tabId, templateId]);
+        }
+
+        // Loads a page from an embedded <template> element into #content,
+        // then calls each part's init function with its own root element.
+        // Empty parts are hidden; parts without any .card (written for the previous UI) are shown as one card.
+        function loadPage(templateId) {
+            const element = $('#content');
+            element.replaceChildren(document.getElementById(templateId).content.cloneNode(true));
+            element.querySelectorAll('[data-part]').forEach(part => {
+                if (!part.firstElementChild) part.hidden = true;
+                else if (!part.querySelector('.card')) part.classList.add('legacy');
             });
-            loadedScripts.clear();
+            for (const { id, init } of pageInits[templateId] || []) {
+                const cleanup = init(element.querySelector(`[data-part="${id}"]`), id);
+                if (typeof cleanup === 'function') cleanups.push(cleanup);
+            }
+        }
+
+        // Unloads the current page: runs cleanup functions returned by its parts (close EventSource, timers...)
+        // then empties #content
+        function unloadPage() {
+            cleanups.forEach(cleanup => cleanup());
+            cleanups = [];
+            configForms = [];
+            pageSaver = null;
+            $('#savebar').classList.remove('show');
+            $('#savebarText').textContent = 'Unsaved changes';
+            $('#content').replaceChildren();
+            $('#content').classList.remove('has-rail', 'overview');
         }
 
         function request(method, url, data, success, fail, timeout, uploadProgress) {
@@ -106,21 +166,6 @@
             xhr.send(data);
         }
 
-        // Loads a page from an embedded <template> element into the target element.
-        // Scripts inside the template are executed via loadScript (scripts in innerHTML don't auto-execute).
-        function load(element, templateId) {
-            const tpl = document.getElementById(templateId);
-            element.innerHTML = tpl.innerHTML;
-            const scriptList = element.getElementsByTagName('script');
-            for (const script of scriptList) {
-                loadScript(script.innerHTML);
-            }
-        }
-
-        function get(url, success, fail) {
-            request("GET", url, null, success, fail);
-        }
-
         function getJSON(url, success, fail) {
             request("GET", url, null, function (response) {
                 success(JSON.parse(response));
@@ -131,10 +176,9 @@
             request("POST", url, data, success, fail, timeout, uploadProgress);
         }
 
-        function convertFormDataToJson(formData) {
+        function formToJson(form) {
             const object = {};
-            formData.forEach((value, key) => {
-                // Reflect.has in favor of: object.hasOwnProperty(key)
+            new FormData(form).forEach((value, key) => {
                 if (!Reflect.has(object, key)) {
                     object[key] = value;
                     return;
@@ -144,7 +188,276 @@
                 }
                 object[key].push(value);
             });
+            // unchecked checkboxes are sent as 0; disabled ones (also inside a disabled fieldset) are not sent at all,
+            // like other disabled controls, so the firmware keeps their current value
+            form.querySelectorAll('input[type=checkbox]').forEach(cb => {
+                if (!cb.matches(':disabled')) object[cb.name] = cb.checked ? 1 : 0;
+            });
             return JSON.stringify(object);
+        }
+
+        // Fills elements of root from data (status JSON):
+        //   [data-k="key"]    : text set to data.key, or to formats.key(data.key, data) if given;
+        //                       left untouched when data has no such key
+        //   [data-show="key"] : shown only when data.key has a value (not missing, null or '')
+        function fillStatus(root, data, formats = {}) {
+            root.querySelectorAll('[data-k]').forEach(el => {
+                const key = el.dataset.k;
+                if (!(key in data)) return;
+                el.textContent = formats[key] ? formats[key](data[key], data) : data[key];
+            });
+            root.querySelectorAll('[data-show]').forEach(el => {
+                const value = data[el.dataset.show];
+                el.style.display = (value === undefined || value === null || value === '') ? 'none' : '';
+            });
+        }
+
+        // Standard status of a part: loads /gs<id> into root with fillStatus,
+        // then fades out the "Loading..." indicator #l (or shows "Failed").
+        // options (all optional):
+        //   formats         : passed to fillStatus to format some values
+        //   afterLoad(data) : extra display logic once the values are filled
+        function loadStatus(root, id, options = {}) {
+            const loading = $('#l', root);
+            getJSON('/gs' + id,
+                data => {
+                    data ??= {}; // an empty JsonDocument is sent as 'null'
+                    fillStatus(root, data, options.formats);
+                    options.afterLoad?.(data);
+                    fadeOut(loading);
+                },
+                () => {
+                    showError(loading);
+                }
+            );
+        }
+
+        // Fills form controls from data, matching each key to a control's name:
+        // checkboxes get 'checked', other controls get 'value', then 'change' is fired
+        // so dependent UI (e.g. show/hide groups) updates.
+        function fillForm(form, data) {
+            for (const [key, value] of Object.entries(data)) {
+                const el = form.elements[key];
+                if (!el) continue;
+                if (el instanceof RadioNodeList) {
+                    el.value = value;
+                    el.forEach(radio => triggerEvent(radio, 'change'));
+                    continue;
+                }
+                if (el.type === 'checkbox') el.checked = !!value;
+                else el.value = value;
+                triggerEvent(el, 'change');
+            }
+        }
+
+        // Sections shown by the values of form fields, declared in the markup:
+        //   data-when="haproto=1,2"          shown when the haproto field is 1 or 2
+        //   data-when="haproto=2 cbproto=2"  shown when one of the alternatives (separated by spaces) is true
+        //   data-when="staticip"             shown when the staticip checkbox is checked
+        //   data-unless="..."                the opposite: hidden when the condition is true
+        // A .reveal section opens and enables its fieldset (closed: its fields are neither sent nor validated);
+        // another element is hidden. configForm updates them when a field changes and once the form is loaded.
+        function updateSections(form) {
+            const holds = condition => condition.trim().split(/\s+/).some(alternative => {
+                const [name, values] = alternative.split('=');
+                const field = form.elements[name];
+                if (!field) return false;
+                return values === undefined ? field.checked : values.split(',').includes(field.value);
+            });
+            form.querySelectorAll('[data-when], [data-unless]').forEach(el => {
+                const show = 'when' in el.dataset ? holds(el.dataset.when) : !holds(el.dataset.unless);
+                if (!el.classList.contains('reveal')) return el.hidden = !show;
+                el.classList.toggle('open', show);
+                const fieldset = el.querySelector('fieldset');
+                if (fieldset) fieldset.disabled = !show;
+            });
+        }
+
+        // Config forms of the Settings page: { id, form, options, loaded, dirty }
+        let configForms = [];
+        // the module is in Recovery Mode (reported by /gc<id>): saving leaves it
+        let recoveryMode = false;
+
+        // Standard config form of a part, using these elements of root:
+        //   #l : "Loading..." indicator, #f : the form
+        // Loads /gc<id> into the form, shows its sections declared with data-when / data-unless (see updateSections).
+        // Once the user changes a value, the page-wide save bar appears:
+        // "Save & apply" posts every changed form as JSON to /sc<id> (see saveSettings).
+        // The form's own submit button, if any, is hidden: the save bar replaces it.
+        // options (all optional):
+        //   afterLoad(form, data) : extra setup once the form is filled
+        //   beforeSubmit(form)    : adjust values just before posting
+        //   afterSave(form)       : once this form is saved (/sc<id> answered OK)
+        //   redirectUrl(form)     : give it when applying this config makes the device reconnect (WiFi):
+        //                           the page then waits for the device at the returned URL (default: this page)
+        function configForm(root, id, options = {}) {
+            const form = $('#f', root);
+            const loading = $('#l', root);
+            const entry = { id, form, options, loaded: false, dirty: false };
+            configForms.push(entry);
+
+            form.querySelectorAll('[type=submit]').forEach(btn => btn.hidden = true);
+            form.addEventListener('submit', evt => {
+                evt.preventDefault();
+                saveSettings();
+            });
+
+            // values set while loading (fillForm, afterLoad) are not user changes
+            const markDirty = () => {
+                if (!entry.loaded) return;
+                entry.dirty = true;
+                $('#savebar').classList.add('show');
+            };
+            form.addEventListener('input', markDirty);
+            form.addEventListener('change', markDirty);
+            form.addEventListener('change', () => updateSections(form));
+
+            getJSON('/gc' + id,
+                data => {
+                    data ??= {}; // an empty JsonDocument is sent as 'null'
+                    if (data.recoverymode) {
+                        recoveryMode = true;
+                        $('#recoveryBanner').hidden = false;
+                    }
+                    fillForm(form, data);
+                    updateSections(form); // also the sections of fields the module did not send
+                    options.afterLoad?.(form, data);
+                    entry.savedPassword = form.elements.wp?.value; // web password as loaded (empty: none set)
+                    entry.loaded = true;
+                    fadeOut(loading);
+                },
+                () => {
+                    showError(loading);
+                }
+            );
+        }
+
+        // Save bar of a page that saves its changes by itself (an application tab, not config forms). saver:
+        //   name      : what is changed, named by the "Discard unsaved changes?" dialog when leaving the page
+        //   save()    : saves the changes (may be async); the part then reports the changes left (0 once all saved)
+        //   discard() : drops the changes; the part then reports 0
+        // Returns a function the part calls with its number of unsaved changes: the bar shows while it is above 0.
+        // "Save & apply" and "Discard" of the bar then call save() and discard(). Ends with the page.
+        let pageSaver = null;
+        function saveBar(saver) {
+            const entry = pageSaver = { ...saver, count: 0 };
+            return count => {
+                if (pageSaver !== entry) return; // page left
+                entry.count = count;
+                $('#savebarText').textContent = count > 1 ? `${count} unsaved changes` : 'Unsaved changes';
+                $('#savebar').classList.toggle('show', count > 0);
+            };
+        }
+        async function savePage() {
+            if (saving) return;
+            saving = true;
+            $('#saveBtn').disabled = true;
+            try { await pageSaver.save(); }
+            finally {
+                saving = false;
+                $('#saveBtn').disabled = false;
+            }
+        }
+        const unsavedChanges = () => configForms.some(entry => entry.dirty) || pageSaver?.count > 0;
+
+        // Saves every changed config form, one after the other (the device handles one request at a time).
+        // Forms whose config makes the device reconnect (redirectUrl option) are saved last,
+        // then the page waits for the device to come back.
+        // In Recovery Mode, saving leaves it: the user confirms first, and the page can't follow the device back to its WiFi.
+        let saving = false;
+        async function saveSettings() {
+            const pending = configForms.filter(entry => entry.dirty);
+            if (saving || !pending.length) return;
+            if (!checkValidity(pending.map(entry => entry.form))) return;
+            pending.sort((a, b) => !!a.options.redirectUrl - !!b.options.redirectUrl);
+
+            const leavingRecovery = recoveryMode;
+            if (leavingRecovery) {
+                saving = true; // no second save while the dialog is open
+                const confirmed = await confirmDialog({
+                    title: 'Leave Recovery Mode',
+                    body: html(`<div style="display:grid;gap:14px">
+                        <div>Saving brings the module back to normal operation:</div>
+                        <ul class="warn-box">
+                            <li>it connects again to the configured WiFi network, and this access point may close;</li>
+                            <li>the web password, if one is set, is asked again.</li>
+                        </ul>
+                    </div>`),
+                    confirmLabel: 'Save & leave',
+                });
+                saving = false;
+                if (!confirmed) return;
+            }
+
+            // a new web password is asked by the browser for every request the open page sends:
+            // the page reloads instead, so the browser asks for it once
+            const passwordSet = pending.some(entry => {
+                const wp = entry.form.elements.wp;
+                return wp && wp.value !== '' && wp.value !== entry.savedPassword;
+            });
+
+            saving = true;
+            $('#saveBtn').disabled = true;
+            let reconnectUrl = null;
+
+            const done = () => {
+                saving = false;
+                $('#saveBtn').disabled = false;
+            };
+            const saveNext = () => {
+                const entry = pending.shift();
+                if (!entry) {
+                    done();
+                    $('#savebar').classList.remove('show');
+                    if (leavingRecovery) {
+                        recoveryMode = false;
+                        $('#recoveryBanner').hidden = true;
+                        notice('Recovery Mode left', 'Settings saved. If a WiFi network is configured, connect back to it and open the module address.');
+                    } else if (reconnectUrl) {
+                        if (reconnectUrl === location.origin) sessionStorage.setItem('activeTab', '#menuConfig');
+                        waitForDevice(reconnectUrl, 30000, 'Applying settings', 'The device is reconnecting to WiFi...');
+                    } else if (passwordSet) {
+                        sessionStorage.setItem('activeTab', '#menuConfig');
+                        notice('Web password set', 'The page reloads: sign in with the user name admin and the new password.');
+                        setTimeout(() => location.reload(), 2500);
+                    } else {
+                        toast('Settings saved and applied');
+                    }
+                    return;
+                }
+                entry.options.beforeSubmit?.(entry.form);
+                post('/sc' + entry.id, formToJson(entry.form),
+                    () => {
+                        entry.dirty = false;
+                        entry.savedPassword = entry.form.elements.wp?.value;
+                        entry.options.afterSave?.(entry.form);
+                        if (entry.options.redirectUrl) reconnectUrl = entry.options.redirectUrl(entry.form) || location.origin;
+                        saveNext();
+                    },
+                    response => {
+                        done();
+                        toast('Configuration error' + (response ? ': ' + response : ''), true);
+                    }
+                );
+            };
+            saveNext();
+        }
+
+        function rssiToQuality(rssi) {
+            return Math.min(Math.max(2 * (rssi + 100), 0), 100);
+        }
+
+        function rssiToColor(rssi) {
+            return `hsl(${rssiToQuality(rssi) * 1.2}, 100%, 45%)`;
+        }
+
+        // Signal bars element (.bars in base.css) for a RSSI
+        function signalBars(rssi) {
+            const bars = document.createElement('span');
+            bars.className = 'bars';
+            bars.dataset.l = Math.ceil(rssiToQuality(rssi) / 25) || 1;
+            bars.innerHTML = '<i></i><i></i><i></i><i></i>';
+            return bars;
         }
 
         function fadeOut(el) {
@@ -155,8 +468,6 @@
             const start = Date.now();
 
             function tick() {
-                if (!el) return; // Check if el is null or undefined
-
                 const elapsed = Date.now() - start;
                 el.style.opacity = Math.max(1 - elapsed / duration, 0);
 
@@ -170,28 +481,10 @@
             requestAnimationFrame(tick);
         }
 
-        function startCountdown(elementSelector, initialCount, onComplete) {
-            let count = initialCount;
-            const cdi = setInterval(() => {
-                const cdElement = $(elementSelector);
-                if (cdElement) {
-                    cdElement.innerText = count;
-                    if (count === 0) {
-                        clearInterval(cdi);
-                        if (typeof onComplete === 'function') {
-                            onComplete();
-                        }
-                    }
-                    count--;
-                } else {
-                    clearInterval(cdi);
-                }
-            }, 1000);
-        }
-
         // Waits 2s then polls HEAD / every 2s until the device responds, then redirects to url.
         // The initial 2s delay lets the device start rebooting before polling begins.
         // Uses no-cors to allow cross-origin probes. Updates id="cd" with elapsed seconds.
+        // Each probe is aborted after 1.5s, so probes to a device still down don't pile up.
         // Redirects after maxMs regardless.
         function redirectWhenReachable(url, maxMs) {
             const start = Date.now();
@@ -207,45 +500,420 @@
                         location.assign(url);
                         return;
                     }
-                    fetch(url, { method: 'HEAD', mode: 'no-cors', cache: 'no-store' })
+                    // no credentials: a 401 (password just set) still means the device is back, without a login popup on each poll
+                    fetch(url, { method: 'HEAD', mode: 'no-cors', credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(1500) })
                         .then(() => { clearInterval(displayTimer); clearInterval(pollTimer); location.assign(url); })
                         .catch(() => {});
                 }, 2000);
             }, 2000);
         }
 
-        function triggerEvent(el, evtName) {
-            var evt = new Event(evtName, {
-                bubbles: true,
-                cancelable: true
+        // Shows the full-page "Waiting for device... Ns" overlay with a title and a text,
+        // then redirects to url once the device answers, or after maxMs
+        function waitForDevice(url, maxMs, title, text = '') {
+            $('#ovTitle').textContent = title;
+            $('#ovText').textContent = text;
+            $('#overlay').classList.remove('notice');
+            $('#overlay').hidden = false;
+            redirectWhenReachable(url, maxMs);
+        }
+
+        // Shows the full-page overlay with a message only (no spinner, no waiting): the page can't go further
+        function notice(title, text) {
+            $('#ovTitle').textContent = title;
+            $('#ovText').textContent = text;
+            $('#overlay').classList.add('notice');
+            $('#overlay').hidden = false;
+        }
+
+        // Shows a red "Failed" in el, followed by "(detail)" as plain text when a detail is given
+        function showError(el, detail) {
+            el.innerHTML = '<span class="err">Failed</span>';
+            if (detail) el.append(` (${detail})`);
+        }
+
+        // Shows a short message in the top right corner (red when isError)
+        function toast(message, isError) {
+            const el = document.createElement('div');
+            el.className = 'toast' + (isError ? ' err' : '');
+            el.textContent = message;
+            $('#toasts').append(el);
+            setTimeout(() => el.remove(), isError ? 6000 : 3000);
+        }
+
+        function triggerEvent(el, eventName) {
+            el.dispatchEvent(new Event(eventName, { bubbles: true, cancelable: true }));
+        }
+
+        // Returns true when every field of forms is valid. Otherwise brings the first invalid field into view,
+        // shows the browser message on it and a toast naming it (the field may be in a part scrolled out of view).
+        function checkValidity(forms) {
+            for (const form of forms) {
+                const field = form.querySelector('input:invalid, select:invalid, textarea:invalid');
+                if (!field) continue;
+                const label = (field.id && form.querySelector(`label[for="${field.id}"]`)?.textContent.trim()) || field.name;
+                field.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                setTimeout(() => field.reportValidity(), 400); // once scrolled, so the message shows next to it
+                toast(`${label}: ${field.validationMessage}`, true);
+                return false;
+            }
+            return true;
+        }
+
+        // Modal confirmation dialog. options:
+        //   title, confirmLabel : texts
+        //   body                : a DOM node (build untrusted text with textContent), or plain text
+        //   danger              : red confirm button
+        //   focusCancel         : Cancel focused instead of the confirm button (Enter cancels: for an action to think twice about)
+        // Returns a Promise resolved with true when confirmed, false when cancelled (Cancel, Esc)
+        function confirmDialog({ title, body, confirmLabel = 'Confirm', danger = false, focusCancel = false }) {
+            const dialog = $('#dialog');
+            $('#dlgTitle').textContent = title;
+            $('#dlgBody').replaceChildren(body instanceof Node ? body : document.createTextNode(body || ''));
+            $('#dlgOk').textContent = confirmLabel;
+            $('#dlgOk').className = 'btn ' + (danger ? 'danger solid' : 'primary');
+            dialog.showModal();
+            $(focusCancel ? '#dlgCancel' : '#dlgOk').focus();
+            // answered by the buttons or Esc (handlers replaced on each call, so they never pile up)
+            return new Promise(resolve => {
+                const answer = confirmed => evt => {
+                    evt.preventDefault();
+                    dialog.close();
+                    resolve(confirmed);
+                };
+                $('#dlgOk').onclick = answer(true);
+                $('#dlgCancel').onclick = answer(false);
+                dialog.oncancel = answer(false);
             });
-            el.dispatchEvent(evt);
         }
 
-        function clearMenuAndContent() {
-            unloadScripts();
-            document.querySelectorAll('#menu .pure-menu-item').forEach(item => item.classList.remove('pure-menu-selected'));
-            $('#content').innerHTML = '';
+        // Builds an element from trusted HTML (fixed markup), to fill its parts with textContent afterwards
+        function html(markup) {
+            const template = document.createElement('template');
+            template.innerHTML = markup.trim();
+            return template.content.firstElementChild;
         }
 
-        function handleMenuClick(menuId, headerText, loadFn) {
-            const menuElement = $(menuId);
-            menuElement.addEventListener("click", (evt) => {
-                evt.preventDefault();
-                clearMenuAndContent();
-                menuElement.classList.add("pure-menu-selected");
-                $("#mainHeader").textContent = headerText;
-                loadFn();
+        $('#apDismiss').addEventListener('click', () => $('#connectedToAP').hidden = true);
+
+        // Password fields: the button of a .pw block shows / hides its input
+        document.addEventListener('click', evt => {
+            const button = evt.target.closest('.pw button');
+            if (!button) return;
+            const input = button.parentElement.querySelector('input');
+            input.type = input.type === 'password' ? 'text' : 'password';
+            button.setAttribute('aria-pressed', input.type === 'text');
+        });
+
+        // -- Live data helpers (status parts) --------------------------------------
+
+        // Shows values as tiles in grid (a .live-grid element): one tile per key, created on first sight,
+        // a tile flashes when its value changes
+        function updateTiles(grid, values) {
+            for (const [key, value] of Object.entries(values)) {
+                let tile = [...grid.children].find(el => el.dataset.key === key);
+                if (!tile) {
+                    tile = document.createElement('div');
+                    tile.className = 'lv';
+                    tile.dataset.key = key;
+                    tile.innerHTML = '<div class="k"></div><div class="v"></div>';
+                    tile.firstChild.textContent = key;
+                    grid.append(tile);
+                }
+                const text = typeof value === 'object' ? JSON.stringify(value) : String(value);
+                if (tile.lastChild.textContent !== text) {
+                    tile.lastChild.textContent = text;
+                    tile.classList.add('flash');
+                    requestAnimationFrame(() => requestAnimationFrame(() => tile.classList.remove('flash')));
+                }
+            }
+        }
+
+        // "updated just now" / "updated 12s ago" in el, refreshed every second (frozen while live updates are paused).
+        // Returns { touch() : call on each update, stop() : call when leaving the page }
+        function ageLabel(el) {
+            let last = 0;
+            const show = () => {
+                if (!last || el.closest('.stale')) return;
+                el.textContent = 'updated ' + formatAge(Math.floor((Date.now() - last) / 1000));
+            };
+            const timer = setInterval(show, 1000);
+            return {
+                touch() { last = Date.now(); show(); },
+                stop() { clearInterval(timer); },
+            };
+        }
+
+        // Age of a value from its number of seconds: "just now", "42s ago", "1h 05m ago"
+        function formatAge(seconds) {
+            if (seconds < 2) return 'just now';
+            if (seconds < 3600) return `${seconds}s ago`;
+            return `${Math.floor(seconds / 3600)}h ${String(Math.floor(seconds / 60) % 60).padStart(2, '0')}m ago`;
+        }
+
+        // Status values that are ages in seconds (keys of the status), shown with formatAge and kept counting every second
+        // between status updates, frozen while the live updates are paused (root "stale"). Returns:
+        //   formats : the formats of these keys, for fillStatus / loadStatus (merge them with the part's own formats)
+        //   stop()  : stops the counting, to call from the part's cleanup function
+        function liveAges(root, keys) {
+            const origins = new Map(); // key -> time (ms) the value was taken
+            const formats = Object.fromEntries(keys.map(key => [key, value => {
+                origins.set(key, Date.now() - Number(value) * 1000);
+                return formatAge(Number(value));
+            }]));
+            const stop = every(1000, () => {
+                if (root.closest('.stale')) return;
+                for (const [key, origin] of origins)
+                    root.querySelectorAll(`[data-k="${key}"]`).forEach(el => el.textContent = formatAge(Math.floor((Date.now() - origin) / 1000)));
+            });
+            return { formats, stop };
+        }
+
+        // Color of a pill: 'ok' (green), 'warn' (orange), 'err' (red) or '' (grey); its other classes are kept
+        function setPillState(pill, state) {
+            pill.classList.remove('ok', 'warn', 'err');
+            if (state) pill.classList.add(state);
+        }
+
+        // Pill of a connection (MQTT...): green when its status text is "Connected", orange otherwise
+        function connectionPill(pill, status) {
+            setPillState(pill, /^connected$/i.test(status) ? 'ok' : 'warn');
+        }
+
+        // Live / Paused pill: <span class="pill"><span class="dot"></span><span>Waiting</span></span>
+        // state: true (live), false (paused) or 'replaced' (a newer page of this module took the live updates)
+        function setLiveState(pill, state) {
+            const replaced = state === 'replaced';
+            pill.lastElementChild.textContent = state === true ? 'Live' : 'Paused';
+            setPillState(pill, replaced ? 'warn' : state ? 'ok' : '');
+            pill.classList.toggle('live', state === true);
+            pill.title = replaced ? 'The module sends live updates to a few pages only, and a newer page took them.' : '';
+        }
+
+        // Calls fn every ms milliseconds while the browser tab is visible: paused when the tab is hidden,
+        // called right away when it shows again. Returns the cleanup function to return from the part.
+        function every(ms, fn) {
+            let timer = null;
+            const start = () => { if (!timer && !document.hidden) timer = setInterval(fn, ms); };
+            const stop = () => { clearInterval(timer); timer = null; };
+            const onVisibilityChange = () => {
+                if (document.hidden) return stop();
+                fn();
+                start();
+            };
+            document.addEventListener('visibilitychange', onVisibilityChange);
+            start();
+            return () => {
+                document.removeEventListener('visibilitychange', onVisibilityChange);
+                stop();
+            };
+        }
+
+        // Receives the server-sent events of part id (/statusEvt<id>) as parsed JSON, while the browser tab is visible.
+        // livePill (optional) shows the connection state. onReconnect (optional) is called each time the connection
+        // opens again (tab shown again, resumed, network back): the part reloads the values it missed meanwhile.
+        // Returns the cleanup function to return from the part.
+        // The device sends live updates to a few pages only (SSE_SERVER_MAX_CLIENTS): a new page replaces the oldest one,
+        // which then shows "Paused" and a Resume button (next to the pill) until it is clicked or its tab is shown again.
+        // While not live, the part has the "stale" class: its values are dimmed and their ages stop counting.
+        // On the Overview, the pill is moved next to the "Application" title: the live updates concern all the application cards.
+        function connectEvents(id, onMessage, livePill, onReconnect) {
+            let source;
+            let retryTimer = null;
+            let opened = false;   // the connection already opened once (the next openings are reconnections)
+            let replaced = false; // a newer page took the live updates
+            const part = livePill?.closest('[data-part]');
+            if (livePill) $('#appTitle')?.append(livePill);
+            // Resume button, shown only while a newer page has the live updates
+            const resume = livePill && Object.assign(document.createElement('button'), {
+                type: 'button', className: 'btn sm', hidden: true, title: 'Take the live updates back on this page',
+                innerHTML: '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>Resume',
+            });
+            livePill?.after(resume);
+            const setState = state => {
+                if (livePill) setLiveState(livePill, state);
+                if (resume) resume.hidden = state !== 'replaced';
+                part?.classList.toggle('stale', state !== true);
+            };
+            const close = () => {
+                clearTimeout(retryTimer);
+                retryTimer = null;
+                if (source && source.readyState !== EventSource.CLOSED) source.close();
+                setState(false);
+            };
+            const connect = () => {
+                if (!window.EventSource || document.hidden) return;
+                if (source && source.readyState !== EventSource.CLOSED) return;
+                replaced = false;
+                source = new EventSource('/statusEvt' + id);
+                source.addEventListener('open', () => {
+                    setState(true);
+                    if (opened) onReconnect?.();
+                    opened = true;
+                });
+                source.addEventListener('error', () => {
+                    if (replaced) return;
+                    setState(false);
+                    // a lost connection is retried by the browser (CONNECTING), a refused one (error answer) is closed for good
+                    if (source.readyState !== EventSource.CLOSED) return;
+                    clearTimeout(retryTimer);
+                    retryTimer = setTimeout(() => { retryTimer = null; connect(); }, 20000);
+                });
+                // a newer page took the live updates: stop here (no automatic reconnection, it would take them back)
+                source.addEventListener('replaced', () => {
+                    replaced = true;
+                    source.close();
+                    setState('replaced');
+                });
+                source.addEventListener('message', evt => {
+                    setState(true);
+                    onMessage(JSON.parse(evt.data));
+                });
+            };
+            const onVisibilityChange = () => document.hidden ? close() : connect();
+
+            document.addEventListener('visibilitychange', onVisibilityChange);
+            resume?.addEventListener('click', connect);
+            connect();
+            return () => {
+                document.removeEventListener('visibilitychange', onVisibilityChange);
+                close();
+            };
+        }
+    </script>
+
+    <!-- Replaced by pio_pre_build_spa.py: each page as a template element followed by its registerPart() script -->
+<!-- PAGES -->
+
+    <script>
+        // Header: the logo doubles as favicon, and the address used to reach the device
+        $('#favicon').href = 'data:image/svg+xml,' + encodeURIComponent($('#logo').innerHTML);
+        $('#host').textContent = location.host;
+
+        // Header subtitle: "hostname · IP" from the WiFi status (/gs1)
+        function setIdentity(wifiStatus) {
+            const ip = wifiStatus.stationip || wifiStatus.apip;
+            $('#host').textContent = [wifiStatus.hostname, ip].filter(Boolean).join(' · ') || location.host;
+        }
+
+        // Theme: follows the OS until the button forces light or dark (remembered by this browser, applied in <head>)
+        $('#theme').addEventListener('click', () => {
+            const root = document.documentElement;
+            root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+            try { localStorage.setItem('theme', root.dataset.theme); } catch (e) { }
+        });
+
+        // Settings section list: one link per card title of the page, the clicked one highlighted.
+        // Parts are grouped by id: Application (application parts), Device ('0' System, '1' WiFi),
+        // Maintenance ('' maintenance.html); each group gets a title on the page and in the list.
+        // Cards with class "danger" (Maintenance) are listed in red.
+        function buildRail() {
+            const content = $('#content');
+            const rail = document.createElement('nav');
+            rail.className = 'rail';
+            const groupOf = id => id === '' ? 'Maintenance' : ['0', '1'].includes(id) ? 'Device' : 'Application';
+            let group = null;
+            content.querySelectorAll('.card, [data-part].legacy').forEach((card, i) => {
+                const title = card.querySelector('h2');
+                if (!title || card.closest('[hidden]')) return;
+                const part = card.closest('[data-part]');
+                if (groupOf(part.dataset.part) !== group) {
+                    part.before(Object.assign(document.createElement('div'), { className: group ? 'section-title' : 'section-title first', textContent: groupOf(part.dataset.part) }));
+                    group = groupOf(part.dataset.part);
+                    rail.append(Object.assign(document.createElement('div'), { className: 'grp', textContent: group }));
+                }
+                card.id ||= 'section' + i;
+                const link = document.createElement('a');
+                link.href = '#' + card.id;
+                link.textContent = title.firstChild.textContent.trim();
+                link.addEventListener('click', evt => {
+                    evt.preventDefault();
+                    rail.querySelectorAll('a').forEach(a => a.classList.toggle('on', a === link));
+                    card.scrollIntoView({ behavior: 'smooth' });
+                });
+                if (card.classList.contains('danger')) link.classList.add('danger');
+                rail.append(link);
+            });
+            rail.querySelector('a')?.classList.add('on');
+            content.prepend(rail);
+            content.classList.add('has-rail');
+        }
+
+        const pages = {
+            '#menuStatus': () => { $('#content').classList.add('overview'); loadPage('tpl-status'); },
+            '#menuConfig': () => { loadPage('tpl-config'); buildRail(); },
+            '#menuFirmware': () => loadPage('tpl-fw'),
+        };
+        for (const [tabId, templateId] of appTabs) pages[tabId] = () => loadPage(templateId);
+
+        const appTitle = document.title; // "Domochip <model>", after the page name
+        function showPage(tabId) {
+            unloadPage();
+            document.querySelectorAll('.tab').forEach(tab => tab.toggleAttribute('aria-current', '#' + tab.id === tabId));
+            $(tabId).setAttribute('aria-current', 'page');
+            document.title = $(tabId).textContent.trim() + ' · ' + appTitle;
+            scrollTo(0, 0);
+            pages[tabId]();
+            // replay the page fade-in
+            const content = $('#content');
+            content.classList.remove('in');
+            void content.offsetWidth;
+            content.classList.add('in');
+        }
+
+        // Leaving Settings with unsaved changes: names the changed sections (title of each changed form's card)
+        function confirmDiscard() {
+            const sections = pageSaver ? [pageSaver.name] : configForms.filter(entry => entry.dirty)
+                .map(entry => (entry.form.closest('.card') || entry.form).querySelector('h2')?.firstChild.textContent.trim())
+                .filter(Boolean);
+            const body = html('<div>Changes in <b></b> have not been saved and will be lost.</div>');
+            $('b', body).textContent = sections.join(', ') || 'Settings';
+            return confirmDialog({ title: 'Discard unsaved changes?', body, confirmLabel: 'Discard', danger: true });
+        }
+
+        for (const tabId in pages) {
+            $(tabId).addEventListener('click', async () => {
+                if (unsavedChanges() && !await confirmDiscard()) return;
+                showPage(tabId);
             });
         }
 
-        handleMenuClick("#menuStatus", "Status", () => load($('#content'), 'tpl-status'));
-        handleMenuClick("#menuConfig", "Config", () => load($('#content'), 'tpl-config'));
-        handleMenuClick("#menuFirmware", "Firmware", () => load($('#content'), 'tpl-fw'));
+        // Opens the Settings page on one of its fields, for "Change in Settings" links of other pages:
+        //   selector : the field in the Settings page, e.g. '#tsync' (its .field / .switch block is highlighted)
+        // Asks first when the current page has unsaved changes, like the tabs.
+        async function openSettings(selector) {
+            if (unsavedChanges() && !await confirmDiscard()) return;
+            showPage('#menuConfig');
+            const field = $('#content').querySelector(selector);
+            if (!field) return;
+            const block = field.closest('.field, .switch') || field;
+            const card = block.closest('.card');
+            $('#content .rail')?.querySelectorAll('a').forEach(a => a.classList.toggle('on', card && a.hash === '#' + card.id));
+            block.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            block.classList.add('spot');
+            setTimeout(() => block.classList.remove('spot'), 2500);
+        }
+
+        $('#saveBtn').addEventListener('click', () => pageSaver ? savePage() : saveSettings());
+        $('#discardBtn').addEventListener('click', () => pageSaver ? pageSaver.discard() : showPage('#menuConfig'));
 
         const savedTab = sessionStorage.getItem('activeTab');
         sessionStorage.removeItem('activeTab');
-        triggerEvent($(savedTab) || $('#menuStatus'), 'click');
+        if (pages[savedTab]) {
+            // back after a save or a restart: same page as before
+            showPage(savedTab);
+            getJSON('/gs1', setIdentity);
+        } else {
+            // landing page: Settings when the module runs its access point (nothing configured, Recovery Mode,
+            // WiFi unreachable...), Overview otherwise
+            getJSON('/gs1',
+                wifiStatus => {
+                    setIdentity(wifiStatus);
+                    showPage(wifiStatus.apmode === 'on' ? '#menuConfig' : '#menuStatus');
+                },
+                () => showPage('#menuStatus')
+            );
+        }
     </script>
 </body>
 

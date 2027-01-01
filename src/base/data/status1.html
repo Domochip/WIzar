@@ -1,35 +1,86 @@
-<h2 class="content-subhead">WiFi<span id="l">
-        <h6 style="display:inline"><b> Loading...</b></h6>
-    </span></h2>
-MAC: <span id="mac"></span><br>
-Access Point: <span id="apmode"></span><br>
-<span id="apipe" style='display:none'>&nbsp;&nbsp;&nbsp;&nbsp;IP: <span id="apip"></span><br></span>
-Station: <span id="stationmode"></span><br>
-<span id="stationipe" style='display:none'>&nbsp;&nbsp;&nbsp;&nbsp;IP: <span id="stationip"></span><br></span>
-<span id="stationipsourcee" style='display:none'>&nbsp;&nbsp;&nbsp;&nbsp;IP Source: <span id="stationipsource"></span><br></span>
+<!-- Overview blocks are placed by type, whatever the part they come from (see #content.overview in base.css) -->
+<div class="card half dev">
+    <div class="card-h">
+        <h2>Network<span id="l" class="ld">Loading...</span></h2>
+        <span class="pill end" id="state"><span class="dot"></span><span data-k="stastate"></span></span>
+    </div>
+    <div class="card-b">
+        <dl class="kv">
+            <div data-show="ssid"><dt>SSID</dt><dd><span data-k="ssid"></span> <span id="bars"></span></dd></div>
+            <div><dt>WiFi signal</dt><dd><span id="quality">-</span> · <span data-k="rssi"></span></dd></div>
+            <div data-show="stationip"><dt>Station IP</dt><dd><span data-k="stationip"></span> <span class="pill" data-k="stationipsource"></span></dd></div>
+            <div data-show="nextretry"><dt>Next retry</dt><dd><span data-k="nextretry"></span> s</dd></div>
+            <div id="discoreason" hidden><dt>Last disconnect</dt><dd data-k="discoreason"></dd></div>
+            <div data-show="bssid"><dt>BSSID</dt><dd data-k="bssid"></dd></div>
+            <div><dt>MAC</dt><dd data-k="mac"></dd></div>
+            <div><dt>Access point</dt><dd><span class="pill" id="apmode" data-k="apmode"></span></dd></div>
+        </dl>
+    </div>
+</div>
 
 <script>
-    // qsp is substituted at build time by pio_pre_build_spa.py — var qsp = '#content1 ';
+    // Runs as this part's init function (see registerPart in index_template.html):
+    //   root : this part's <div data-part> element, query it with $('#x', root)
+    //   id   : this part's id ('1'), used in API endpoints like '/gs' + id
 
-    getJSON("/gs" + qsp[8],
-        function (GS) {
-            for (k in GS) {
-                if ((e = $(qsp + '#' + k)) != undefined) e.innerHTML = GS[k];
-            }
+    // state -> [label, pill color]
+    const stationStates = {
+        off: ['Off', ''],
+        connecting: ['Connecting', 'warn'],
+        connected: ['Connected', 'ok'],
+        lost: ['Connection lost', 'err'],
+        waitretry: ['Waiting to retry', 'warn']
+    };
 
-            $(qsp + "#apipe").style.display = (GS["apip"] ? '' : 'none');
-            $(qsp + "#stationipe").style.display = (GS["stationip"] ? '' : 'none');
-            $(qsp + "#stationipsourcee").style.display = (GS["stationipsource"] ? '' : 'none');
+    const disconnectReasons = {
+        0: 'No disconnection',
+        1: 'Unspecified',
+        2: 'Authentication expired',
+        3: 'Authentication leave',
+        4: 'Association expired',
+        8: 'Station left',
+        15: '4-way handshake timeout',
+        16: 'Group key update timeout',
+        200: 'Beacon timeout',
+        201: 'No AP found',
+        202: 'Authentication failed',
+        203: 'Association failed',
+        204: 'Handshake timeout',
+        205: 'Connection failed'
+    };
 
-            if (GS["stationmode"] == "on" && GS["apmode"] == "on") {
-                var containerDiv = document.createElement('div');
-                containerDiv.innerHTML = "<div id='connectedToAP' class='pure-button pure-button-disabled' style='width:100%;position:fixed;top:0;color: white;text-shadow: 0 1px 1px rgba(0, 0, 0, 0.2);background: rgb(202, 60, 60);opacity:1;white-space:normal;'>!!! Disconnect devices from Access Point Wifi network to allow reconnection or modify WiFi configuration !!!</div>";
-                $("#main").appendChild(containerDiv.firstChild)
-            }
-            fadeOut($(qsp + "#l"));
+    const statusOptions = {
+        formats: {
+            stastate: v => (stationStates[v] || [v])[0],
+            discoreason: v => (disconnectReasons[Number(v)] || 'Unknown') + ' (' + Number(v) + ')',
+            rssi: v => v + ' dBm',
+            apmode: (v, status) => v === 'on' ? 'On · ' + status.apip : 'Off',
         },
-        function () {
-            $(qsp + "#l").innerHTML = '<h4 style="display:inline;color:red;"><b> Failed</b></h4>';
-        }
-    );
+        afterLoad: function (status) {
+            setPillState($('#state', root), (stationStates[status.stastate] || ['', ''])[1]);
+            setPillState($('#apmode', root), status.apmode === 'on' ? 'warn' : '');
+
+            $('#discoreason', root).hidden = !(status.stationmode === 'on' && Number(status.discoreason) !== 0);
+
+            // signal quality % and bars
+            if (status.rssi !== undefined) {
+                $('#quality', root).textContent = rssiToQuality(status.rssi) + '%';
+                $('#bars', root).replaceChildren(signalBars(status.rssi));
+            } else {
+                $('#quality', root).textContent = 'No signal';
+                // clear values of a previous refresh
+                $('#bars', root).replaceChildren();
+            }
+
+            setIdentity(status);
+
+            // page-wide banner (in index_template.html): stays visible on other pages
+            $('#apName').textContent = status.apssid || "module's";
+            $('#connectedToAP').hidden = !(status.stationmode == 'on' && status.apmode == 'on');
+        },
+    };
+    loadStatus(root, id, statusOptions);
+
+    // WiFi signal and connection state refreshed every 30 s (paused while the tab is hidden)
+    return every(30000, () => loadStatus(root, id, statusOptions));
 </script>
