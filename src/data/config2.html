@@ -1,5 +1,58 @@
-<!-- one form (#f, saved as /sc2) -->
+<style>
+    .m-list { display: grid; gap: 10px; }
+    .m-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 11px; }
+    .m-row.match { border-color: var(--ok); }
+    .m-main { flex: 1; min-width: 170px; }
+    .m-val { font-size: 19px; font-weight: 650; font-variant-numeric: tabular-nums; }
+    .m-sub { font-size: 13px; color: var(--muted); }
+    .m-wait { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; }
+    .m-tools { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px; }
+    .m-tools .field { flex: 1; min-width: 200px; }
+    .m-acts { display: flex; gap: 8px; }
+    .m-panel { border: 1px solid var(--accent); border-radius: 11px; padding: 14px 16px; }
+    .steps { margin: 0; padding-left: 20px; display: grid; gap: 3px; }
+    #mname { width: 100%; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+</style>
+
+<!-- one form (#f, saved as /sc2) in two cards: Water meters, Home Automation -->
 <form id="f" class="stack">
+<!-- followed meters, as JSON: [{ "id": 564165685, "name": "Water" }], changed by the buttons below and saved with the other settings -->
+<input type="hidden" name="meters" value="[]">
+<div class="card" id="metersCard">
+    <div class="card-h">
+        <h2>Water meters</h2>
+        <span class="sub"><a href="https://github.com/Domochip/WIzar" target="_blank">Documentation ↗</a></span>
+    </div>
+    <div class="card-b fields">
+        <div class="help" id="metersIntro">Choose the meters to follow.</div>
+        <div id="noRadio" hidden><span class="pill err">Radio module not detected</span> No meter can be heard. See the <a href="https://github.com/Domochip/WIzar#wiring" target="_blank">wiring guide ↗</a></div>
+        <div class="actions-list" id="mineList"></div>
+        <div id="openRow"><button type="button" class="btn" id="open">Follow another meter</button></div>
+
+        <div class="m-panel fields" id="finder" hidden>
+            <ol class="help steps">
+                <li>Wait for the meters to appear: your neighbours' ones can show up too.</li>
+                <li>Type what the dial of your meter shows: the closest readings come first.</li>
+                <li>Click <b>This is mine</b>.</li>
+            </ol>
+            <div class="m-wait"><span class="spinner"></span><span id="listening"></span></div>
+            <div class="help" id="tips" hidden>Nothing heard yet? Move the board closer to the meter, check the antenna, and see <a href="https://github.com/Domochip/WIzar#troubleshooting" target="_blank">Troubleshooting ↗</a></div>
+            <div id="found" class="fields" hidden>
+                <div class="m-tools">
+                    <div class="field">
+                        <label for="dial">What does your dial show? (m³)</label>
+                        <input type="text" id="dial" inputmode="decimal" autocomplete="off" placeholder="Example: 123.4" class="mono">
+                    </div>
+                    <button type="button" class="btn" id="tap">Not sure? Tap test</button>
+                </div>
+                <div class="help" id="hint" role="status"></div>
+                <div class="m-list" id="foundList"></div>
+            </div>
+            <div><button type="button" class="btn sm" id="close">Close</button></div>
+        </div>
+    </div>
+</div>
+
     <div class="card">
         <div class="card-h"><h2>Home Automation<span id="l" class="ld">Loading...</span></h2></div>
         <div class="card-b fields">
@@ -65,5 +118,175 @@
     //   root : this part's <div data-part> element, query it with $('#x', root)
     //   id   : this part's id ('2'), used in API endpoints like '/gc' + id
 
-    configForm(root, id);
+    // -- Water meters -------------------------------------------------------------
+
+    const form = $('#f', root);
+    const followed = () => JSON.parse(form.elements.meters.value || '[]');
+    let data = null, receivedAt = 0; // last /gmeters answer: every meter heard, and the saved ones (with a name)
+    let open = null;                 // detection panel; null: opened by itself when no meter is followed
+    let baseline = null;             // tap test: id -> reading when it started
+
+    const hexId = id => id.toString(16).toUpperCase().padStart(8, '0');
+    const m3 = litres => (litres / 1000).toFixed(3) + ' m³';
+    const age = meter => formatAge(meter.age + Math.floor((Date.now() - receivedAt) / 1000));
+    const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+    // every known meter: readings from the module, names from the form
+    const allMeters = () => {
+        const names = new Map(followed().map(m => [m.id, m.name]));
+        const heard = data.meters.map(m => ({ ...m, name: names.get(m.id), saved: m.name }));
+        return heard.concat(followed().filter(f => !heard.some(m => m.id === f.id)));
+    };
+    const meterOf = row => allMeters().find(m => String(m.id) === row.dataset.id);
+
+    // Litres between the reading typed and the one of a meter (0: same digits as typed), null when not a number
+    function dialDistance(litres) {
+        const typed = /^0*(\d+)(?:[.,](\d{0,3}))?$/.exec($('#dial', root).value.replace(/\s/g, ''));
+        if (!typed) return null;
+        const decimals = typed[2] || '';
+        const low = Number(typed[1]) * 1000 + Number(decimals.padEnd(3, '0'));
+        const high = low + 10 ** (3 - decimals.length) - 1;
+        return Math.max(low - litres, litres - high, 0);
+    }
+
+    // Rows are kept and updated in place: a button never moves under the finger unless the order really changes
+    function syncRows(list, meters, create, update) {
+        const rows = new Map([...list.children].map(row => [row.dataset.id, row]));
+        const ordered = meters.map(meter => {
+            const row = rows.get(String(meter.id)) || create();
+            row.dataset.id = meter.id;
+            update(row, meter);
+            return row;
+        });
+        if (ordered.length !== list.children.length || ordered.some((row, i) => row !== list.children[i])) list.replaceChildren(...ordered);
+    }
+
+    // Changes the followed meters in the form (empty name: removed): saved with Save & apply
+    function setMeter(id, name) {
+        const list = followed(), known = list.find(m => m.id === id);
+        if (!name) list.splice(list.indexOf(known), 1);
+        else if (known) known.name = name;
+        else list.push({ id, name });
+        form.elements.meters.value = JSON.stringify(list);
+        triggerEvent(form.elements.meters, 'change');
+        render();
+    }
+
+    async function askName(meter, title, confirmLabel) {
+        const body = html(`<div class="fields">
+            <div><span class="m-val"></span> <span class="m-sub mono"></span></div>
+            <div class="field"><label for="mname">Name</label><input type="text" id="mname" maxlength="32" placeholder="Example: Hot water"></div>
+        </div>`);
+        $('.m-val', body).textContent = meter.usage === undefined ? '' : m3(meter.usage);
+        $('.m-sub', body).textContent = hexId(meter.id);
+        const input = $('input', body);
+        input.value = meter.name || (followed().length ? '' : 'Water');
+        input.addEventListener('keydown', evt => { if (evt.key === 'Enter') { evt.preventDefault(); $('#dlgOk').click(); } });
+        const answer = confirmDialog({ title, body, confirmLabel });
+        input.select();
+        return await answer ? input.value.trim() || 'Meter ' + hexId(meter.id) : null;
+    }
+
+    function createFound() {
+        const row = html(`<div class="m-row">
+            <div class="m-main"><div class="m-val"></div><div class="m-sub"></div></div>
+            <span class="pill" data-move hidden></span><span class="pill ok" data-match hidden>Matches your dial</span>
+            <button type="button" class="btn sm">This is mine</button>
+        </div>`);
+        $('button', row).addEventListener('click', async () => {
+            const meter = meterOf(row), name = await askName(meter, 'Follow this meter', 'Follow');
+            if (!name) return;
+            setOpen(null);
+            setMeter(meter.id, name);
+        });
+        return row;
+    }
+
+    function createMine() {
+        const row = html(`<div><div class="txt"><b></b><span></span></div><span class="pill warn" hidden>Not saved yet</span>
+            <div class="m-acts"><button type="button" class="btn sm">Rename</button><button type="button" class="btn sm">Remove</button></div></div>`);
+        const [rename, remove] = row.querySelectorAll('button');
+        rename.addEventListener('click', async () => {
+            const meter = meterOf(row), name = await askName(meter, 'Rename this meter', 'Rename');
+            if (name) setMeter(meter.id, name);
+        });
+        remove.addEventListener('click', () => setMeter(Number(row.dataset.id), ''));
+        return row;
+    }
+
+    function setOpen(value) {
+        open = value;
+        baseline = null;
+        $('#dial', root).value = '';
+        render();
+    }
+
+    function render() {
+        if (!data) return;
+        const all = allMeters(), mine = all.filter(m => m.name), others = all.filter(m => !m.name && m.count);
+        const show = (selector, shown) => $(selector, root).hidden = !shown;
+        const finding = data.radio && mine.length < data.max && (open ?? !mine.length);
+
+        show('#noRadio', !data.radio);
+        show('#mineList', mine.length);
+        show('#openRow', data.radio && !finding && mine.length < data.max);
+        show('#finder', finding);
+        show('#close', mine.length);
+        syncRows($('#mineList', root), mine, createMine, (row, m) => {
+            setText($('b', row), m.name);
+            $('.pill', row).hidden = m.name === m.saved;
+            setText($('.txt span', row), hexId(m.id) + ' · ' + (m.usage === undefined ? 'not heard since the module started' : `${m3(m.usage)}, heard ${age(m)}`));
+        });
+        if (!finding) return;
+
+        const seconds = data.listening + Math.floor((Date.now() - receivedAt) / 1000);
+        setText($('#listening', root), others.length
+            ? `${others.length} meter${others.length > 1 ? 's' : ''} heard. Still listening, others may appear.`
+            : `Listening for ${seconds < 60 ? seconds + ' s' : Math.floor(seconds / 60) + ' min'}. The first meter can take a minute.`);
+        show('#tips', !others.length && seconds >= 90);
+        show('#found', others.length);
+
+        // tap test: litres used since it started
+        if (baseline) others.forEach(m => { if (!baseline.has(m.id)) baseline.set(m.id, m.usage); });
+        const moved = m => baseline ? m.usage - baseline.get(m.id) : 0;
+        const most = Math.max(0, ...others.map(moved));
+
+        const distance = new Map(others.map(m => [m.id, dialDistance(m.usage)]));
+        const typed = others.length && distance.get(others[0].id) !== null;
+        const matches = m => typed && distance.get(m.id) <= 20; // the dial moves on between two messages
+        if (typed) others.sort((a, b) => distance.get(a.id) - distance.get(b.id));
+        const count = others.filter(matches).length;
+
+        setText($('#tap', root), baseline ? 'End tap test' : 'Not sure? Tap test');
+        setText($('#hint', root), baseline ? 'Open a tap for about a minute. Your meter is the one that moves most.'
+            : !typed ? ($('#dial', root).value.trim() ? 'Type only the digits of the dial, for example 123.4' : '')
+            : count > 1 ? 'Several meters match: add the digits after the decimal point, or use the tap test.'
+            : count ? '' : 'No meter heard so far shows this reading. The closest ones are first.');
+
+        syncRows($('#foundList', root), others, createFound, (row, m) => {
+            setText($('.m-val', row), m3(m.usage));
+            setText($('.m-sub', row), `${hexId(m.id)} · heard ${age(m)}, ${m.count} time${m.count > 1 ? 's' : ''}`);
+            row.classList.toggle('match', matches(m));
+            $('[data-match]', row).hidden = !matches(m);
+            const pill = $('[data-move]', row), litres = moved(m);
+            pill.hidden = !baseline;
+            setText(pill, litres ? `+${litres} L` : 'Not moving');
+            setPillState(pill, litres >= 3 && litres === most ? 'ok' : '');
+        });
+    }
+
+    const load = () => getJSON('/gmeters', answer => { data = answer; receivedAt = Date.now(); render(); });
+
+    // the reading typed to find a meter is not a setting: it doesn't show the save bar
+    ['input', 'change'].forEach(type => $('#finder', root).addEventListener(type, evt => evt.stopPropagation()));
+    $('#dial', root).addEventListener('input', render);
+    $('#dial', root).addEventListener('keydown', evt => { if (evt.key === 'Enter') evt.preventDefault(); });
+    $('#tap', root).addEventListener('click', () => { baseline = baseline ? null : new Map(); render(); });
+    $('#open', root).addEventListener('click', () => setOpen(true));
+    $('#close', root).addEventListener('click', () => setOpen(false));
+
+    configForm(root, id, { afterLoad: render, afterSave: load });
+    load();
+    const stopLoad = every(2000, load);
+    const stopTick = every(1000, render);
+    return () => { stopLoad(); stopTick(); };
 </script>

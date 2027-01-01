@@ -2,46 +2,30 @@
 #define WIzar_h
 
 #include "Main.h"
-#include "base/MQTTMan.h"
 #include "base/Application.h"
-
-#include <izar_wmbus.h>
+#include "WIzarMeters.h"
+#include "WIzarRadio.h"
 
 class WIzar : public Application
 {
 private:
-#define HA_MQTT_GENERIC 0
-
-  typedef struct
+  // Followed meters, chosen in the Settings page
+  static const uint8_t MAX_FOLLOWED = 4;
+  struct FollowedMeter
   {
-    byte type = HA_MQTT_GENERIC;
-    uint32_t port = 1883;
-    char username[128 + 1] = {0};
-    char password[150 + 1] = {0};
-    struct
-    {
-      char baseTopic[64 + 1] = {0};
-    } generic;
-  } MQTT;
+    uint32_t id;
+    char name[32 * 3 + 1]; // 32 characters, UTF-8
+  };
+  FollowedMeter _followed[MAX_FOLLOWED];
+  uint8_t _followedCount = 0;
 
-#define HA_PROTO_DISABLED 0
-#define HA_PROTO_MQTT 1
+  WIzarRadio _radio;
+  WIzarMeters _meters;
+  unsigned long _listeningMillis = 0;
 
-  typedef struct
-  {
-    byte protocol = HA_PROTO_DISABLED;
-    char hostname[64 + 1] = {0};
-    MQTT mqtt;
-  } HomeAutomation;
-
-  IzarWmbus _izarWmbusReader;
-  IzarResultData _izarData;
-  uint32_t _meterId;
-
-  HomeAutomation _ha;
-  int _haSendResult = 1;
-
-  MQTTMan _mqttMan;
+  int8_t followedIndex(uint32_t id) const;
+  bool parseFollowedMeters(JsonVariant json);
+  void fillMetersJSON(JsonVariant json);
 
   void setConfigDefaultValues();
   bool parseConfigJSON(JsonVariant json, bool fromWebPage = false);
