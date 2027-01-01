@@ -36,6 +36,8 @@ private:
     {
       char baseTopic[64 + 1];
     } generic;
+    bool hassDiscoveryEnabled;
+    char hassDiscoveryPrefix[32 + 1];
   };
   struct HomeAutomation
   {
@@ -64,9 +66,14 @@ private:
   MQTTMan _mqttMan;
   SSEServer _sse;
   MqttUpdate _mqttUpdate;
+  MqttHassDiscovery _mqttHassDiscovery;
   bool _needPublish = false;
   unsigned long _lastPublishMillis = 0;
   uint8_t _readingsToPublish = 0; // bit n: _followed[n] has a reading not published yet
+
+  // meters no longer followed: their Home Assistant device is removed at the next discovery publish
+  uint32_t _removed[MAX_FOLLOWED];
+  uint8_t _removedCount = 0;
 
   int8_t followedIndex(uint32_t id) const;
   bool parseFollowedMeters(JsonVariant json);
@@ -76,6 +83,7 @@ private:
   void mqttConnectedCallback();
   void mqttMessageCallback(char *topic, uint8_t *payload, unsigned int length);
   bool mqttPublishMeter(const FollowedMeter &followed, const WIzarMeters::Meter &meter);
+  bool mqttPublishHassDiscovery();
   void publishTick();
 
   void setConfigDefaultValues();

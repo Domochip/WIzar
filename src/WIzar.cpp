@@ -1,6 +1,6 @@
 #include "WIzar.h"
 
-// Topics use the meter id in hexadecimal: 21A07C35
+// Topics and Home Assistant ids use the meter id in hexadecimal: 21A07C35
 static void meterIdToString(uint32_t id, char (&dest)[8 + 1])
 {
   snprintf_P(dest, sizeof(dest), PSTR("%08lX"), (unsigned long)id);
@@ -45,8 +45,21 @@ bool WIzar::parseFollowedMeters(JsonVariant json)
     count++;
   }
 
+  FollowedMeter previous[MAX_FOLLOWED];
+  const uint8_t previousCount = _followedCount;
+  memcpy(previous, _followed, sizeof(previous));
   memcpy(_followed, meters, sizeof(meters));
   _followedCount = count;
+
+  // meters to remove from Home Assistant: the ones no longer followed, unless followed again meanwhile
+  uint8_t removedCount = 0;
+  for (uint8_t i = 0; i < _removedCount; i++)
+    if (followedIndex(_removed[i]) < 0)
+      _removed[removedCount++] = _removed[i];
+  for (uint8_t i = 0; i < previousCount && removedCount < MAX_FOLLOWED; i++)
+    if (followedIndex(previous[i].id) < 0)
+      _removed[removedCount++] = previous[i].id;
+  _removedCount = removedCount;
 
   return true;
 }
@@ -99,6 +112,9 @@ void WIzar::mqttConnectedCallback()
   // subscribe to update/install topic
   _mqttUpdate.subscribe(_mqttMan);
 
+  // subscribe to Home Assistant status topic and request discovery publish
+  _mqttHassDiscovery.subscribe(_mqttMan, _ha.mqtt.hassDiscoveryEnabled, _ha.mqtt.hassDiscoveryPrefix);
+
   _readingsToPublish = 0xFF;
   _needPublish = true;
 
@@ -109,6 +125,10 @@ void WIzar::mqttConnectedCallback()
 // Callback used when an MQTT message arrived
 void WIzar::mqttMessageCallback(char *topic, uint8_t *payload, unsigned int length)
 {
+  // Home Assistant restarted: republish discovery then states (not retained)
+  if (_mqttHassDiscovery.handleMessage(topic, payload, length))
+    return;
+
   // online firmware update requested on update/install
   _mqttUpdate.handleMessage(_mqttMan, topic, payload, length);
 }
@@ -150,6 +170,76 @@ bool WIzar::mqttPublishMeter(const FollowedMeter &followed, const WIzarMeters::M
 }
 
 //------------------------------------------
+// Publish Home Assistant Discovery data to MQTT: the module, then one device per followed meter
+bool WIzar::mqttPublishHassDiscovery()
+{
+  String uniqueIdPrefix;
+  if (!mqttPublishHassMainDevice(_mqttMan, _ha.mqtt.hassDiscoveryPrefix, uniqueIdPrefix))
+    return false;
+
+  char id[8 + 1];
+
+  // meters no longer followed: an empty discovery message removes their device
+  while (_removedCount)
+  {
+    meterIdToString(_removed[_removedCount - 1], id);
+    String topic(_ha.mqtt.hassDiscoveryPrefix);
+    topic += F("/device/");
+    topic += uniqueIdPrefix;
+    topic += '_';
+    topic += id;
+    topic += F("/config");
+    if (!_mqttMan.publish(topic.c_str(), "", true))
+      return false;
+    _removedCount--;
+  }
+
+  for (uint8_t i = 0; i < _followedCount; i++)
+  {
+    meterIdToString(_followed[i].id, id);
+    String uniqueIdPrefixMeter = uniqueIdPrefix + '_' + id;
+
+    // meter device (via the main device)
+    String device;
+    {
+      JsonDocument json;
+      json[F("identifiers")][0] = uniqueIdPrefixMeter;
+      json[F("name")] = (const char *)_followed[i].name;
+      json[F("model")] = F("Izar");
+      json[F("serial_number")] = (const char *)id;
+      json[F("via_device")] = uniqueIdPrefix;
+      serializeJson(json, device);
+    }
+
+    if (!mqttPublishHassDevice(_mqttMan, _ha.mqtt.hassDiscoveryPrefix, uniqueIdPrefixMeter, device, nullptr,
+                               [this, &id](HassDevice &hassDevice)
+                               {
+                                 JsonDocument json;
+                                 String entityId(F("sensor.water_meter_"));
+                                 entityId += id;
+                                 entityId.toLowerCase();
+                                 json[F("default_entity_id")] = entityId;
+                                 json[F("device_class")] = F("water");
+                                 json[F("name")] = nullptr; // named after the device
+                                 json[F("state_class")] = F("total_increasing");
+                                 json[F("suggested_display_precision")] = 3;
+                                 json[F("unit_of_measurement")] = F("m³");
+                                 String stateTopic(F("~/"));
+                                 stateTopic += id;
+                                 if (_ha.mqtt.type == HaMqttType::GenericCategorized)
+                                   stateTopic += F("/Reading");
+                                 json[F("state_topic")] = stateTopic;
+                                 if (_ha.mqtt.type == HaMqttType::GenericJson)
+                                   json[F("value_template")] = F("{{ value_json.Reading }}");
+                                 hassDevice.addEntity(json, F("sensor"), F("Reading"));
+                               }))
+      return false;
+  }
+
+  return true;
+}
+
+//------------------------------------------
 // Publish the module status, and the readings received since the last publish
 void WIzar::publishTick()
 {
@@ -184,6 +274,8 @@ void WIzar::setConfigDefaultValues()
   _ha.mqtt.username[0] = 0;
   _ha.mqtt.password[0] = 0;
   strcpy_P(_ha.mqtt.generic.baseTopic, PSTR("$model$"));
+  _ha.mqtt.hassDiscoveryEnabled = true;
+  strcpy_P(_ha.mqtt.hassDiscoveryPrefix, PSTR("homeassistant"));
 }
 
 //------------------------------------------
@@ -211,6 +303,8 @@ bool WIzar::parseConfigJSON(JsonVariant json, bool fromWebPage /* = false */)
   parseField(json[F("hamu")], _ha.mqtt.username);
   parseSecret(json[F("hamp")], _ha.mqtt.password, fromWebPage);
   parseField(json[F("hamgbt")], _ha.mqtt.generic.baseTopic);
+  parseField(json[F("hamhassde")], _ha.mqtt.hassDiscoveryEnabled);
+  parseField(json[F("hamhassdp")], _ha.mqtt.hassDiscoveryPrefix);
 
   return true;
 }
@@ -223,6 +317,8 @@ void WIzar::validateConfig()
     _ha.uploadPeriod = 15;
   if (!_ha.mqtt.port || _ha.mqtt.port > 65535)
     _ha.mqtt.port = 1883;
+  if (!_ha.mqtt.hassDiscoveryPrefix[0])
+    strcpy_P(_ha.mqtt.hassDiscoveryPrefix, PSTR("homeassistant"));
   if (_ha.mqtt.type > HaMqttType::GenericCategorized)
     _ha.mqtt.type = HaMqttType::GenericJson;
 
@@ -263,6 +359,8 @@ void WIzar::fillConfigJSON(JsonVariant json, bool forSaveFile /* = false */)
   if (_ha.mqtt.password[0])
     fillSecret(json, F("hamp"), _ha.mqtt.password, forSaveFile);
   json[F("hamgbt")] = _ha.mqtt.generic.baseTopic;
+  json[F("hamhassde")] = _ha.mqtt.hassDiscoveryEnabled;
+  json[F("hamhassdp")] = _ha.mqtt.hassDiscoveryPrefix;
 }
 
 //------------------------------------------
@@ -352,6 +450,14 @@ void WIzar::appRun()
   if (_mqttMan.enabled())
   {
     _mqttMan.loop();
+
+    // publish Home Assistant discovery data when requested, then the states
+    if (_mqttHassDiscovery.needPublish() && mqttPublishHassDiscovery())
+    {
+      _mqttHassDiscovery.published();
+      _readingsToPublish = 0xFF;
+      _needPublish = true;
+    }
 
     // publish update information when requested and once a day
     _mqttUpdate.run(_mqttMan);
