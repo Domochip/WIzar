@@ -114,9 +114,9 @@ A meter sends its reading all the time, for everyone: WIzar lists the meters it 
 
 1. Place the module close to the meter
 2. On the **Overview**, click **Find my meter**: it opens **Settings** → **Water meters**
-3. Wait for the meters to appear. Each one is listed once two of its messages have been received, which can take a few minutes
-4. Type what the dial of your meter shows, e.g. `842.3`: the closest readings come first, and the ones that match are marked **Matches your dial**
-5. If several meters match, type more digits after the decimal point, or use the **Tap test**: open a tap for about a minute, your meter is the one that moves most
+3. Wait for the meters to appear. Each one is listed once two of its messages have been received, usually within a minute
+4. Type what the dial of your meter shows, e.g. `842317` (every digit, red ones included) or `842` (only the m³, often in black): the closest readings come first, and the ones that match are marked **Matches your dial**
+5. If several meters match, type every digit, or use the **Tap test**: open a tap for about a minute, your meter is the one that moves most
 6. Click **This is mine**, give the meter a name, then click **Save & apply**
 
 To add a second meter, click **Follow another meter**.
@@ -135,7 +135,7 @@ The web interface has three pages (**Overview**, **Settings** and **Firmware**) 
 The **Water** section is updated live:
 
 - **Live**: values update by themselves. When a newer page takes the live updates, this one shows **Paused**: click **Resume** to get them back
-- **Water meters**: last reading of each followed meter, in m³, and when it was received
+- **Water meters**: last reading of each followed meter, in litres, and when it was received
 - **MQTT**: broker connection state and connection count (shown when MQTT is used)
 - **Radio module not detected**: shown when the CC1101 doesn't answer, see [Troubleshooting](#troubleshooting)
 
@@ -208,13 +208,13 @@ The followed meters (4 at most), with their ID and last reading:
 
 ## MQTT topics
 
-The readings are published under the ID of each meter (8 hexadecimal digits, e.g. `21A07C35`), in m³. The **MQTT type** defines the topics:
+The readings are published under the ID of each meter (8 hexadecimal digits, e.g. `21A07C35`), in litres. The **MQTT type** defines the topics:
 
 | MQTT type | Topic | Content |
 | --- | --- | --- |
-| **Generic** | `{baseTopic}/21A07C35` | `842.317` |
-| **Generic JSON** (default) | `{baseTopic}/21A07C35` | `{"Name":"Water","Reading":842.317}` |
-| **Generic Categorized** | `{baseTopic}/21A07C35/Name`<br>`{baseTopic}/21A07C35/Reading` | `Water`<br>`842.317` |
+| **Generic** | `{baseTopic}/21A07C35` | `842317` |
+| **Generic JSON** (default) | `{baseTopic}/21A07C35` | `{"Name":"Water","Reading":842317}` |
+| **Generic Categorized** | `{baseTopic}/21A07C35/Name`<br>`{baseTopic}/21A07C35/Reading` | `Water`<br>`842317` |
 
 A reading is published at the end of the "Upload period" during which it was received: nothing is published for a meter that is not heard anymore. The last readings are published again when the module connects to the broker. They are not retained.
 
@@ -240,7 +240,7 @@ Main values of `{baseTopic}/App`:
 
 With MQTT and **Home Assistant discovery** enabled (Home Assistant 2024.11 or newer), these devices are created automatically (device discovery):
 
-- **one device per followed meter**, with its name and a water sensor in m³, which can be added to the water consumption of the **Energy** dashboard
+- **one device per followed meter**, with its name and a water sensor in litres, which can be added to the water consumption of the **Energy** dashboard
 - **the module**, named after its hostname: connectivity, Wi-Fi signal, BSSID, Wi-Fi and MQTT connection counts and last disconnection reasons, firmware **Update**
 
 A meter removed from WIzar is removed from Home Assistant too. Discovery data and states are published again when Home Assistant restarts.
@@ -253,7 +253,7 @@ A meter removed from WIzar is removed from Home Assistant too. Discovery data an
 | No meter appears | Move the module next to the meter: walls, pits and metal covers block the signal. Check that the antenna is connected, and that the radio module is made for 868 MHz. Each meter needs two messages to be listed: wait a few minutes |
 | Still no meter, right next to it | Check that the meter is an **Izar with radio**: other meters are not supported |
 | My meter is not in the list, but others are | Only 24 meters are kept: where there are more, the ones heard longest ago are replaced. Move the module closer to your meter |
-| No meter matches my dial | Yours may not have been heard yet: wait a few minutes. Type the m³ digits first (often black), then the decimals (often red) |
+| No meter matches my dial | Yours may not have been heard yet: wait a few minutes. Type every digit of the dial, or only the m³ ones (often black) |
 | The reading is not updated anymore | **Overview** shows when it was received. Move the module closer to the meter, or improve the position of the antenna |
 | "Not heard since the module started" | Readings are not kept when the module restarts: the next messages of the meter bring them back |
 | `wizar.local` does not open | Some devices (e.g. Android, some Windows setups) don't support mDNS: use the module IP address (shown in your router) |

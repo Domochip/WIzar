@@ -12,7 +12,7 @@ class WIzar : public Application
 {
 private:
   // MQTT types (same as WPalaControl), the category being the meter:
-  //   Generic:            <baseTopic>/<meter id> = reading
+  //   Generic:            <baseTopic>/<meter id> = reading (litres)
   //   GenericJson:        <baseTopic>/<meter id> = {"Name":...,"Reading":...}
   //   GenericCategorized: <baseTopic>/<meter id>/Name and <baseTopic>/<meter id>/Reading
   enum HaMqttType : uint8_t

@@ -6,12 +6,6 @@ static void meterIdToString(uint32_t id, char (&dest)[8 + 1])
   snprintf_P(dest, sizeof(dest), PSTR("%08lX"), (unsigned long)id);
 }
 
-// Litres to m³ with 3 decimals: 842.317 (no float: exact whatever the reading)
-static void readingToString(uint32_t litres, char (&dest)[12])
-{
-  snprintf_P(dest, sizeof(dest), PSTR("%lu.%03lu"), (unsigned long)(litres / 1000), (unsigned long)(litres % 1000));
-}
-
 //------------------------------------------
 // Index of a meter in the followed ones, -1 if it is not followed
 int8_t WIzar::followedIndex(uint32_t id) const
@@ -134,13 +128,13 @@ void WIzar::mqttMessageCallback(char *topic, uint8_t *payload, unsigned int leng
 }
 
 //------------------------------------------
-// Publish the reading of a meter, depending on the MQTT type
+// Publish the reading of a meter (litres), depending on the MQTT type
 bool WIzar::mqttPublishMeter(const FollowedMeter &followed, const WIzarMeters::Meter &meter)
 {
   char id[8 + 1];
   meterIdToString(followed.id, id);
   char reading[12];
-  readingToString(meter.usage, reading);
+  snprintf_P(reading, sizeof(reading), PSTR("%lu"), (unsigned long)meter.usage);
 
   char topic[MQTTMan::baseTopicSize + sizeof("/21A07C35/Reading")]; // longest possible topic
   const int length = snprintf_P(topic, sizeof(topic), PSTR("%s/%s"), _mqttMan.getBaseTopic(), id);
@@ -154,7 +148,7 @@ bool WIzar::mqttPublishMeter(const FollowedMeter &followed, const WIzarMeters::M
   {
     JsonDocument json;
     json[F("Name")] = (const char *)followed.name;
-    json[F("Reading")] = serialized((const char *)reading);
+    json[F("Reading")] = meter.usage;
     return _mqttMan.publish(topic, json);
   }
 
@@ -222,8 +216,7 @@ bool WIzar::mqttPublishHassDiscovery()
                                  json[F("device_class")] = F("water");
                                  json[F("name")] = nullptr; // named after the device
                                  json[F("state_class")] = F("total_increasing");
-                                 json[F("suggested_display_precision")] = 3;
-                                 json[F("unit_of_measurement")] = F("m³");
+                                 json[F("unit_of_measurement")] = F("L");
                                  String stateTopic(F("~/"));
                                  stateTopic += id;
                                  if (_ha.mqtt.type == HaMqttType::GenericCategorized)

@@ -50,9 +50,9 @@
         $('#find', root).hidden = !status.radio;
         const list = $('#meters', root);
         list.replaceChildren(...status.meters.map(meter => {
-            const tile = html('<div class="m-tile"><div class="m-name"></div><div class="m-val"><span></span> <small>m³</small></div><div class="m-sub"></div></div>');
+            const tile = html('<div class="m-tile"><div class="m-name"></div><div class="m-val"><span></span> <small>L</small></div><div class="m-sub"></div></div>');
             $('.m-name', tile).textContent = meter.name;
-            $('.m-val span', tile).textContent = meter.usage === undefined ? '-' : (meter.usage / 1000).toFixed(3);
+            $('.m-val span', tile).textContent = meter.usage === undefined ? '-' : meter.usage;
             $('.m-sub', tile).textContent = meter.usage === undefined ? 'Not heard since the module started'
                 : 'Heard ' + formatAge(meter.age + Math.floor((Date.now() - receivedAt) / 1000));
             return tile;
