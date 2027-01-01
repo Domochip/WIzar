@@ -2,6 +2,7 @@
 #define WIzar_h
 
 #include "Main.h"
+#include "base/SSEServer.h"
 #include "base/Application.h"
 #include "WIzarMeters.h"
 #include "WIzarRadio.h"
@@ -9,7 +10,7 @@
 class WIzar : public Application
 {
 private:
-  // Followed meters, chosen in the Settings page
+  // Followed meters, chosen in the Settings page: shown on the Overview
   static const uint8_t MAX_FOLLOWED = 4;
   struct FollowedMeter
   {
@@ -23,9 +24,12 @@ private:
   WIzarMeters _meters;
   unsigned long _listeningMillis = 0;
 
+  SSEServer _sse;
+
   int8_t followedIndex(uint32_t id) const;
   bool parseFollowedMeters(JsonVariant json);
   void fillMetersJSON(JsonVariant json);
+  void broadcastStatus();
 
   void setConfigDefaultValues();
   bool parseConfigJSON(JsonVariant json, bool fromWebPage = false);

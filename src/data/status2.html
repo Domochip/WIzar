@@ -1,14 +1,68 @@
+<style>
+    .m-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+    .m-tile { padding: 14px 16px; background: var(--surface-2); border-radius: 11px; }
+    .m-name { font-weight: 600; }
+    .m-val { font-size: 28px; font-weight: 650; font-variant-numeric: tabular-nums; }
+    .m-val small { font-size: 15px; color: var(--muted); font-weight: 500; }
+    .m-sub { font-size: 13px; color: var(--muted); }
+    .m-none { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+    .m-none div { flex: 1; min-width: 200px; }
+    [data-part].stale .m-val { opacity: .45; }
+</style>
+
+<div class="card alert" id="noRadio" hidden>
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--err)" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
+    <div class="t"><b>Radio module not detected.</b> No meter can be heard: check how it is connected to the board.</div>
+    <a href="https://github.com/Domochip/WIzar#wiring" target="_blank" class="btn sm">Wiring guide ↗</a>
+</div>
+
 <div class="card">
-    <div class="card-h"><h2>Izar<span id="l" class="ld">Loading...</span></h2></div>
+    <div class="card-h">
+        <h2>Water meters<span id="l" class="ld">Loading...</span></h2>
+        <span class="pill" id="liveState"><span class="dot"></span><span>Waiting</span></span>
+    </div>
     <div class="card-b">
-        <!-- TODO: meter values, filled by key from fillStatusJSON: <span data-k="key"></span> -->
+        <div class="m-none" id="none" hidden>
+            <div>No water meter chosen yet. WIzar lists the ones it hears nearby to help you find yours.</div>
+            <button type="button" class="btn primary" id="find">Find my meter</button>
+        </div>
+        <div class="m-list" id="meters"></div>
     </div>
 </div>
 
 <script>
-    // Runs as this part's init function (see registerPart in index_template.html):
-    //   root : this part's <div data-part> element, query it with $('#x', root)
-    //   id   : this part's id ('2'), used in API endpoints like '/gs' + id
+    // Runs as this part's init function (see registerPart in index_template.html)
+    $('#appTitle').firstChild.textContent = 'Water ';
 
-    loadStatus(root, id);
+    let status = null, receivedAt = 0;
+
+    function render() {
+        if (!status || root.classList.contains('stale')) return;
+        $('#noRadio', root).hidden = status.radio;
+        $('#none', root).hidden = status.meters.length > 0;
+        $('#find', root).hidden = !status.radio;
+        const list = $('#meters', root);
+        list.replaceChildren(...status.meters.map(meter => {
+            const tile = html('<div class="m-tile"><div class="m-name"></div><div class="m-val"><span></span> <small>m³</small></div><div class="m-sub"></div></div>');
+            $('.m-name', tile).textContent = meter.name;
+            $('.m-val span', tile).textContent = meter.usage === undefined ? '-' : (meter.usage / 1000).toFixed(3);
+            $('.m-sub', tile).textContent = meter.usage === undefined ? 'Not heard since the module started'
+                : 'Heard ' + formatAge(meter.age + Math.floor((Date.now() - receivedAt) / 1000));
+            return tile;
+        }));
+    }
+    function receive(data) {
+        status = data;
+        receivedAt = Date.now();
+        fillStatus(root, data);
+        render();
+    }
+
+    $('#find', root).addEventListener('click', () => openSettings('#metersIntro'));
+
+    const load = () => loadStatus(root, id, { afterLoad: receive });
+    load();
+    const stopEvents = connectEvents(id, receive, $('#liveState', root), load);
+    const stopTick = every(1000, render);
+    return () => { stopEvents(); stopTick(); };
 </script>

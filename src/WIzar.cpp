@@ -72,6 +72,15 @@ void WIzar::fillMetersJSON(JsonVariant json)
 }
 
 //------------------------------------------
+// Send the status to the Overview pages
+void WIzar::broadcastStatus()
+{
+  JsonDocument json;
+  fillStatusJSON(json);
+  _sse.broadcast(json);
+}
+
+//------------------------------------------
 // Used to initialize configuration properties to default values
 void WIzar::setConfigDefaultValues()
 {
@@ -124,6 +133,19 @@ void WIzar::fillConfigJSON(JsonVariant json, bool forSaveFile /* = false */)
 void WIzar::fillStatusJSON(JsonVariant json)
 {
   json[F("radio")] = _radio.detected();
+
+  JsonArray meters = json[F("meters")].to<JsonArray>();
+  for (uint8_t i = 0; i < _followedCount; i++)
+  {
+    JsonObject item = meters.add<JsonObject>();
+    item[F("id")] = _followed[i].id;
+    item[F("name")] = (const char *)_followed[i].name;
+    if (const WIzarMeters::Meter *meter = _meters.findHeard(_followed[i].id))
+    {
+      item[F("usage")] = meter->usage;
+      item[F("age")] = (millis() - meter->heardMillis) / 1000;
+    }
+  }
 }
 
 //------------------------------------------
@@ -136,6 +158,8 @@ bool WIzar::appInit(bool reInit /* = false */)
     _listeningMillis = millis();
     _radio.init();
   }
+
+  broadcastStatus();
 
   return _radio.detected();
 }
@@ -156,6 +180,8 @@ void WIzar::appInitWebServer(WebServer &server)
               server.sendHeader(F("Cache-Control"), F("no-cache"));
               server.send(200, F("application/json"), payload);
             });
+
+  _sse.init(getAppIdChar(), server);
 }
 
 //------------------------------------------
@@ -163,9 +189,17 @@ void WIzar::appInitWebServer(WebServer &server)
 void WIzar::appRun()
 {
   IzarResultData data;
-  if (_radio.receive(data))
-    _meters.add(data.meterId, data.waterUsage, millis(), [this](uint32_t id)
-                { return followedIndex(id) >= 0; });
+  if (_radio.receive(data) &&
+      _meters.add(data.meterId, data.waterUsage, millis(), [this](uint32_t id)
+                  { return followedIndex(id) >= 0; }))
+  {
+    if (followedIndex(data.meterId) >= 0)
+      broadcastStatus();
+  }
+  if (_radio.detectionChanged())
+    broadcastStatus();
+
+  _sse.loop();
 }
 
 //------------------------------------------
