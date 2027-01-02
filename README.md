@@ -287,4 +287,5 @@ Recovery Mode gives you access to the module when you can't reach it normally, w
 
 ## Credits
 
-Meters are received with the [izar-wmbus-esp](https://github.com/maciekn/izar-wmbus-esp) library by MaciekN.
+- The [wmbusmeters](https://github.com/wmbusmeters/wmbusmeters) project, whose public sample messages are used to check the decoding of the Izar ones
+- The [izar-wmbus-esp](https://github.com/maciekn/izar-wmbus-esp) library by MaciekN, used by the first versions of WIzar

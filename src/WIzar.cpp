@@ -456,12 +456,12 @@ void WIzar::appRun()
     _mqttUpdate.run(_mqttMan);
   }
 
-  IzarResultData data;
-  if (_radio.receive(data) &&
-      _meters.add(data.meterId, data.waterUsage, millis(), [this](uint32_t id)
+  WIzarMessage message;
+  if (_radio.receive(message) &&
+      _meters.add(message.id, message.usage, millis(), [this](uint32_t id)
                   { return followedIndex(id) >= 0; }))
   {
-    const int8_t index = followedIndex(data.meterId);
+    const int8_t index = followedIndex(message.id);
     if (index >= 0)
     {
       _readingsToPublish |= 1 << index;
