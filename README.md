@@ -168,6 +168,7 @@ The followed meters (4 at most), with their ID and last reading:
 - **Rename**: change the name of a meter. Its MQTT topics don't change, they use its ID
 - **Remove**: stop following a meter
 - **Follow another meter**: list the meters heard, see [Find your meter](#find-your-meter)
+- **Ignore tampering alarms**: hide `Sensor tampering` and `Mechanical tampering`, current and past, from the pages, MQTT and Home Assistant. A meter can keep this alarm long after maintenance work. The other alarms are still reported
 
 #### Home Automation
 

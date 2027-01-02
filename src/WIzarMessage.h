@@ -26,6 +26,7 @@ public:
   };
   static const uint8_t ALARM_COUNT = 11;
   static const uint16_t PAST_ALARMS = PreviousLeak | PreviousMechanicalFraud; // the meter remembers them
+  static const uint16_t TAMPERING_ALARMS = SensorFraud | MechanicalFraud | PreviousMechanicalFraud;
 
   // sizes in bytes: a frame is made of blocks ending with a CRC, each byte is sent as 12 bits (3 out of 6 code)
   static const uint8_t MAX_LENGTH = 64; // length field: bytes after it, CRCs excluded

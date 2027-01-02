@@ -5,7 +5,7 @@
     #metersCard .say { font-size: 15px; line-height: 1.5; color: var(--text); }
     #metersCard .say:empty { display: none; }
     #metersCard .field label { font-size: 15px; }
-    #metersCard .m-sub, #metersCard .actions-list .txt span { font-size: 14px; line-height: 1.5; color: var(--note); }
+    #metersCard .m-sub, #metersCard .switch .txt span, #metersCard .actions-list .txt span { font-size: 14px; line-height: 1.5; color: var(--note); }
     .m-list { display: grid; gap: 10px; }
     .m-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 11px; }
     .m-row.match { border-color: var(--ok); }
@@ -59,6 +59,11 @@
             </div>
             <div><button type="button" class="btn sm" id="close">Close</button></div>
         </div>
+
+        <label class="switch">
+            <span class="txt"><b>Ignore tampering alarms</b><span>A meter can keep this alarm long after maintenance work. The other alarms, leaks included, are still reported.</span></span>
+            <input id="ignoretampering" name="ignoretampering" type="checkbox">
+        </label>
     </div>
 </div>
 

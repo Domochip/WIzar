@@ -63,6 +63,8 @@ bool WIzar::parseFollowedMeters(JsonVariant json)
 String WIzar::alarmNames(const WIzarMessage &message, bool past) const
 {
   uint16_t alarms = message.alarms & (past ? WIzarMessage::PAST_ALARMS : (uint16_t)~WIzarMessage::PAST_ALARMS);
+  if (_ignoreTampering)
+    alarms &= ~WIzarMessage::TAMPERING_ALARMS;
 
   // same order as the bits of WIzarMessage::Alarm
   static const char names[WIzarMessage::ALARM_COUNT][21] PROGMEM = {
@@ -377,6 +379,7 @@ void WIzar::publishTick()
 void WIzar::setConfigDefaultValues()
 {
   _followedCount = 0;
+  _ignoreTampering = false;
 
   _ha.protocol = HaProtocol::Disabled;
   _ha.hostname[0] = 0;
@@ -406,6 +409,8 @@ bool WIzar::parseConfigJSON(JsonVariant json, bool fromWebPage /* = false */)
   }
   else if (!meters.isNull() && !parseFollowedMeters(meters))
     return false;
+
+  parseField(json[F("ignoretampering")], _ignoreTampering);
 
   parseField(json[F("haproto")], _ha.protocol);
   parseField(json[F("hahost")], _ha.hostname);
@@ -461,6 +466,7 @@ void WIzar::fillConfigJSON(JsonVariant json, bool forSaveFile /* = false */)
     json[F("meters")] = text;
   }
 
+  json[F("ignoretampering")] = _ignoreTampering;
   json[F("haproto")] = _ha.protocol;
   json[F("hahost")] = _ha.hostname;
   json[F("haupperiod")] = _ha.uploadPeriod;

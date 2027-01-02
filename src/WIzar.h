@@ -56,6 +56,7 @@ private:
   };
   FollowedMeter _followed[MAX_FOLLOWED];
   uint8_t _followedCount = 0;
+  bool _ignoreTampering = false; // tampering alarms neither shown nor published
 
   HomeAutomation _ha;
 
