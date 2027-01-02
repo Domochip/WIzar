@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 500" font-family="Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-labelledby="t">
+<title id="t">Wiring of the CC1101 module to the D1 Mini: VCC to 3V3, GND to G, SCK to D5, MISO to D6, MOSI to D7, CSN to D8</title>
+<rect width="860" height="500" rx="12" fill="#ffffff"/>
+<rect x="50" y="200" width="200" height="270" rx="10" fill="#1f5fa8"/>
+<path d="M85 200V70" stroke="#8a94a3" stroke-width="7" stroke-linecap="round"/><text x="100" y="92" font-size="14" fill="#55606e">Antenna (868 MHz)</text>
+<text x="72" y="330" font-size="22" font-weight="700" fill="#fff">CC1101</text><text x="72" y="352" font-size="14" fill="#dbe7f5">868 MHz</text>
+<rect x="520" y="60" width="230" height="350" rx="14" fill="#22405f"/>
+<rect x="585" y="76" width="100" height="100" rx="5" fill="#c9ced6"/><text x="635" y="131" font-size="14" text-anchor="middle" fill="#39424e">ESP8266</text>
+<text x="635" y="250" font-size="22" font-weight="700" text-anchor="middle" fill="#fff">D1 Mini</text>
+<rect x="605" y="384" width="60" height="34" rx="4" fill="#c9ced6"/><text x="635" y="406" font-size="13" text-anchor="middle" fill="#39424e">USB</text>
+<path d="M234 228H536" stroke="#e0a100" stroke-width="5" fill="none"/>
+<path d="M234 264H536" stroke="#2e9e5b" stroke-width="5" fill="none"/>
+<path d="M234 300H536" stroke="#2f6fe0" stroke-width="5" fill="none"/>
+<path d="M234 336H536" stroke="#8a4fd0" stroke-width="5" fill="none"/>
+<path d="M234 372H536" stroke="#d93636" stroke-width="5" fill="none"/>
+<path d="M234 408H300V450H800V336H734" stroke="#22262c" stroke-width="5" fill="none" stroke-linejoin="round"/>
+<circle cx="234" cy="228" r="8" fill="#e0a100" stroke="#fff" stroke-width="2"/>
+<circle cx="536" cy="228" r="8" fill="#e0a100" stroke="#fff" stroke-width="2"/>
+<text x="218" y="233" font-size="15" font-weight="600" text-anchor="end" fill="#fff">SCK</text>
+<circle cx="234" cy="264" r="8" fill="#2e9e5b" stroke="#fff" stroke-width="2"/>
+<circle cx="536" cy="264" r="8" fill="#2e9e5b" stroke="#fff" stroke-width="2"/>
+<text x="218" y="269" font-size="15" font-weight="600" text-anchor="end" fill="#fff">MISO</text>
+<circle cx="234" cy="300" r="8" fill="#2f6fe0" stroke="#fff" stroke-width="2"/>
+<circle cx="536" cy="300" r="8" fill="#2f6fe0" stroke="#fff" stroke-width="2"/>
+<text x="218" y="305" font-size="15" font-weight="600" text-anchor="end" fill="#fff">MOSI</text>
+<circle cx="234" cy="336" r="8" fill="#8a4fd0" stroke="#fff" stroke-width="2"/>
+<circle cx="536" cy="336" r="8" fill="#8a4fd0" stroke="#fff" stroke-width="2"/>
+<text x="218" y="341" font-size="15" font-weight="600" text-anchor="end" fill="#fff">CSN</text>
+<circle cx="234" cy="372" r="8" fill="#d93636" stroke="#fff" stroke-width="2"/>
+<circle cx="536" cy="372" r="8" fill="#d93636" stroke="#fff" stroke-width="2"/>
+<text x="218" y="377" font-size="15" font-weight="600" text-anchor="end" fill="#fff">VCC</text>
+<circle cx="234" cy="408" r="8" fill="#22262c" stroke="#fff" stroke-width="2"/>
+<text x="218" y="413" font-size="15" font-weight="600" text-anchor="end" fill="#fff">GND</text>
+<text x="150" y="450" font-size="13" text-anchor="middle" fill="#dbe7f5">GDO0, GDO2: not used</text>
+<circle cx="536" cy="120" r="8" fill="#e6e9ee" stroke="#fff" stroke-width="2"/>
+<text x="552" y="125" font-size="15" font-weight="400" fill="#a9b8c9">RST</text>
+<circle cx="536" cy="156" r="8" fill="#e6e9ee" stroke="#fff" stroke-width="2"/>
+<text x="552" y="161" font-size="15" font-weight="400" fill="#a9b8c9">A0</text>
+<circle cx="536" cy="192" r="8" fill="#e6e9ee" stroke="#fff" stroke-width="2"/>
+<text x="552" y="197" font-size="15" font-weight="400" fill="#a9b8c9">D0</text>
+<text x="552" y="233" font-size="15" font-weight="600" fill="#fff">D5</text>
+<text x="552" y="269" font-size="15" font-weight="600" fill="#fff">D6</text>
+<text x="552" y="305" font-size="15" font-weight="600" fill="#fff">D7</text>
+<text x="552" y="341" font-size="15" font-weight="600" fill="#fff">D8</text>
+<text x="552" y="377" font-size="15" font-weight="600" fill="#fff">3V3</text>
+<circle cx="734" cy="120" r="8" fill="#e6e9ee" stroke="#fff" stroke-width="2"/>
+<text x="718" y="125" font-size="15" text-anchor="end" font-weight="400" fill="#a9b8c9">TX</text>
+<circle cx="734" cy="156" r="8" fill="#e6e9ee" stroke="#fff" stroke-width="2"/>
+<text x="718" y="161" font-size="15" text-anchor="end" font-weight="400" fill="#a9b8c9">RX</text>
+<circle cx="734" cy="192" r="8" fill="#e6e9ee" stroke="#fff" stroke-width="2"/>
+<text x="718" y="197" font-size="15" text-anchor="end" font-weight="400" fill="#a9b8c9">D1</text>
+<circle cx="734" cy="228" r="8" fill="#e6e9ee" stroke="#fff" stroke-width="2"/>
+<text x="718" y="233" font-size="15" text-anchor="end" font-weight="400" fill="#a9b8c9">D2</text>
+<circle cx="734" cy="264" r="8" fill="#e6e9ee" stroke="#fff" stroke-width="2"/>
+<text x="718" y="269" font-size="15" text-anchor="end" font-weight="400" fill="#a9b8c9">D3</text>
+<circle cx="734" cy="300" r="8" fill="#e6e9ee" stroke="#fff" stroke-width="2"/>
+<text x="718" y="305" font-size="15" text-anchor="end" font-weight="400" fill="#a9b8c9">D4</text>
+<circle cx="734" cy="336" r="8" fill="#22262c" stroke="#fff" stroke-width="2"/>
+<text x="718" y="341" font-size="15" text-anchor="end" font-weight="600" fill="#fff">G</text>
+<circle cx="734" cy="372" r="8" fill="#e6e9ee" stroke="#fff" stroke-width="2"/>
+<text x="718" y="377" font-size="15" text-anchor="end" font-weight="400" fill="#a9b8c9">5V</text>
+<text x="385" y="480" font-size="13" fill="#55606e">Pin order differs between CC1101 modules: follow the names, not the positions.</text>
+</svg>

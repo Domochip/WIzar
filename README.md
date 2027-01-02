@@ -65,6 +65,10 @@
 
 ### Wiring
 
+![Wiring of the CC1101 module to the D1 Mini](img/wiring.svg)
+
+The same wiring, with the pins of the ESP32 MiniKit too:
+
 | CC1101 | D1 Mini | ESP32 MiniKit |
 | --- | --- | --- |
 | `VCC` | `3V3` | `3V3` |
@@ -110,7 +114,9 @@ Once the module is connected to your Wi-Fi network, it is reachable at 👉 <htt
 
 ## Find your meter
 
-A meter sends its reading all the time, for everyone: WIzar lists the meters it hears, which can include the ones of your neighbours. You only have to recognise yours.
+A meter sends its reading all the time, for everyone: WIzar lists the meters it hears, which can include the ones of your neighbours. You only have to recognise yours. The numbers on the picture are those of the steps below.
+
+![Settings page: Find your meter](img/find-meter.png)
 
 1. Place the module close to the meter
 2. On the **Overview**, click **Find my meter**: it opens **Settings** → **Water meters**
@@ -132,18 +138,21 @@ The web interface has three pages (**Overview**, **Settings** and **Firmware**) 
 
 ### Overview
 
-The **Water** section is updated live:
+![Overview page](img/overview.png)
 
-- **Live**: values update by themselves. When a newer page takes the live updates, this one shows **Paused**: click **Resume** to get them back
-- **Water meters**: last reading of each followed meter, in litres, when it was received, alarms, remaining battery life, printed serial number (when the meter sends it) and signal strength
-- **MQTT**: broker connection state and connection count (shown when MQTT is used)
-- **Radio module not detected**: shown when the CC1101 doesn't answer, see [Troubleshooting](#troubleshooting)
+1. **Live**: values update by themselves. When a newer page takes the live updates, this one shows **Paused**: click **Resume** to get them back
+2. **Water meters**: last reading of each followed meter, in litres, when it was received, alarms, remaining battery life, printed serial number (when the meter sends it) and signal strength
+3. **MQTT**: broker connection state and connection count (shown when MQTT is used)
+4. **System**: firmware, serial number, uptime, local time and free heap of the module. Logged crashes are shown at the top of the page, with Download and Clear buttons
+5. **Network**: connection, signal, IP address, MAC, access point
 
-Below, the **Device** cards show the module **System** (firmware, serial number, uptime, local time, free heap, logged crashes with Download and Clear buttons) and **Network** (connection, signal, IP address, MAC, access point).
+**Radio module not detected** is shown when the CC1101 doesn't answer, see [Troubleshooting](#troubleshooting).
 
 ### Settings
 
 Settings are grouped into **Device**, **Application** and **Maintenance** (list on the left on wide screens). Changed settings are kept until you click **Save & apply** in the bar at the bottom of the page (or **Discard**).
+
+![Settings page: Device](img/settings-device.png)
 
 #### WiFi
 
@@ -160,6 +169,8 @@ Leave the SSID empty to keep the module in AP mode (reachable at <http://192.168
 - **Timezone**: your timezone, used for the module local time (default: Europe/Paris)
 - **NTP server**: time server used by the module (IP or DNS name). Leave empty to use `pool.ntp.org` (default)
 - **Web password**: protects the web interface with a password (user: `admin`). Leave empty to disable authentication (default). The password is never requested from devices connected to the module's own Wi-Fi network (AP mode). After setting a new password, the page reloads and asks for it
+
+![Settings page: Application](img/settings-application.png)
 
 #### Water meters
 
