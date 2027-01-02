@@ -122,7 +122,7 @@ A meter sends its reading all the time, for everyone: WIzar lists the meters it 
 To add a second meter, click **Follow another meter**.
 
 > [!TIP]
-> The ID shown by WIzar is the one sent by radio: it may differ from the number printed on the meter. Rely on the reading.
+> On some meters, WIzar also shows the serial number printed on the meter (e.g. `C15FA123456`), before the ID sent by radio: it is the easiest way to recognise yours.
 
 Once your meter is found, you can move the module away from it, as long as the **Overview** still shows recent readings.
 
@@ -135,7 +135,7 @@ The web interface has three pages (**Overview**, **Settings** and **Firmware**) 
 The **Water** section is updated live:
 
 - **Live**: values update by themselves. When a newer page takes the live updates, this one shows **Paused**: click **Resume** to get them back
-- **Water meters**: last reading of each followed meter, in litres, and when it was received
+- **Water meters**: last reading of each followed meter, in litres, when it was received, alarms, remaining battery life, printed serial number (when the meter sends it) and signal strength
 - **MQTT**: broker connection state and connection count (shown when MQTT is used)
 - **Radio module not detected**: shown when the CC1101 doesn't answer, see [Troubleshooting](#troubleshooting)
 
@@ -213,8 +213,18 @@ The readings are published under the ID of each meter (8 hexadecimal digits, e.g
 | MQTT type | Topic | Content |
 | --- | --- | --- |
 | **Generic** | `{baseTopic}/21A07C35` | `842317` |
-| **Generic JSON** (default) | `{baseTopic}/21A07C35` | `{"Name":"Water","Reading":842317}` |
-| **Generic Categorized** | `{baseTopic}/21A07C35/Name`<br>`{baseTopic}/21A07C35/Reading` | `Water`<br>`842317` |
+| **Generic JSON** (default) | `{baseTopic}/21A07C35` | `{"Name":"Water","Reading":842317,"Alarms":"No alarm","PastAlarms":"No alarm","Battery":7.5,"Serial":"C15FA123456","Signal":-80}` |
+| **Generic Categorized** | `{baseTopic}/21A07C35/Name`<br>`{baseTopic}/21A07C35/Reading`<br>`{baseTopic}/21A07C35/Alarms`<br>`{baseTopic}/21A07C35/PastAlarms`<br>`{baseTopic}/21A07C35/Battery`<br>`{baseTopic}/21A07C35/Serial`<br>`{baseTopic}/21A07C35/Signal` | `Water`<br>`842317`<br>`No alarm`<br>`No alarm`<br>`7.5`<br>`C15FA123456`<br>`-80` |
+
+| Value | Description |
+| --- | --- |
+| `Alarms` | Alarms of the meter, separated by commas, or `No alarm`: `General`, `Leak`, `Blocked`, `Backflow`, `Underflow`, `Overflow`, `Submerged`, `Sensor tampering`, `Mechanical tampering` |
+| `PastAlarms` | Alarms that are over, but that the meter remembers, or `No alarm`: `Leak`, `Mechanical tampering` |
+| `Battery` | Remaining battery life estimated by the meter, in years |
+| `Serial` | Serial number printed on the meter. Missing when the meter doesn't send it |
+| `Signal` | Strength of the radio signal received from the meter, in dBm: the closer to 0, the better |
+
+The **Generic** type only has the reading.
 
 A reading is published at the end of the "Upload period" during which it was received: nothing is published for a meter that is not heard anymore. The last readings are published again when the module connects to the broker. They are not retained.
 
@@ -234,13 +244,13 @@ Main values of `{baseTopic}/App`:
 | Key | Description |
 | --- | --- |
 | `radio` | `true` when the CC1101 radio module is detected |
-| `meters` | Followed meters: `id` (decimal), `name`, `usage` (last reading, in litres) and `age` (seconds since it was received). `usage` and `age` are missing until the meter is heard |
+| `meters` | Followed meters: `id` (decimal), `name`, `usage` (last reading, in litres) and `age` (seconds since it was received). `serial`, `battery`, `signal`, `alarms` and `pastalarms` are the values described above (the last two are empty when there is none). Only `id` and `name` are present until the meter is heard |
 
 ## Home Assistant
 
 With MQTT and **Home Assistant discovery** enabled (Home Assistant 2024.11 or newer), these devices are created automatically (device discovery):
 
-- **one device per followed meter**, with its name and a water sensor in litres, which can be added to the water consumption of the **Energy** dashboard
+- **one device per followed meter**, with its name and a water sensor in litres, which can be added to the water consumption of the **Energy** dashboard. Except with the **Generic** MQTT type: **Leak** (on/off), **Alarms**, **Past alarms**, **Battery life**, **Serial number** and **Signal** too
 - **the module**, named after its hostname: connectivity, Wi-Fi signal, BSSID, Wi-Fi and MQTT connection counts and last disconnection reasons, firmware **Update**
 
 A meter removed from WIzar is removed from Home Assistant too. Discovery data and states are published again when Home Assistant restarts.

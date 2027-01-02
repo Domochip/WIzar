@@ -59,6 +59,42 @@ bool WIzar::parseFollowedMeters(JsonVariant json)
 }
 
 //------------------------------------------
+// Names of the current or past alarms of a meter, separated by commas, empty when there is none
+String WIzar::alarmNames(const WIzarMessage &message, bool past) const
+{
+  uint16_t alarms = message.alarms & (past ? WIzarMessage::PAST_ALARMS : (uint16_t)~WIzarMessage::PAST_ALARMS);
+
+  // same order as the bits of WIzarMessage::Alarm
+  static const char names[WIzarMessage::ALARM_COUNT][21] PROGMEM = {
+      "General", "Leak", "Leak", "Blocked", "Backflow", "Underflow", "Overflow",
+      "Submerged", "Sensor tampering", "Mechanical tampering", "Mechanical tampering"};
+
+  String list;
+  for (uint8_t i = 0; i < WIzarMessage::ALARM_COUNT; i++)
+  {
+    if (!(alarms & (1 << i)))
+      continue;
+    if (list.length())
+      list += F(", ");
+    list += FPSTR(names[i]);
+  }
+  return list;
+}
+
+//------------------------------------------
+// What a meter sends besides its reading, for the web pages
+void WIzar::fillMessageJSON(JsonObject json, const WIzarMessage &message) const
+{
+  if (message.serial[0])
+    json[F("serial")] = (const char *)message.serial;
+  json[F("battery")] = message.battery / 2.0f; // years
+  json[F("alarms")] = alarmNames(message, false);
+  json[F("pastalarms")] = alarmNames(message, true);
+  if (message.signal)
+    json[F("signal")] = message.signal; // dBm
+}
+
+//------------------------------------------
 // Meters for the Settings page: every meter heard, and the followed ones even when not heard (without reading)
 void WIzar::fillMetersJSON(JsonVariant json)
 {
@@ -76,6 +112,7 @@ void WIzar::fillMetersJSON(JsonVariant json)
     item[F("usage")] = meter.usage;
     item[F("age")] = (millis() - meter.heardMillis) / 1000;
     item[F("count")] = meter.count;
+    fillMessageJSON(item, meter.message);
     const int8_t index = followedIndex(meter.id);
     if (index >= 0)
       item[F("name")] = (const char *)_followed[index].name;
@@ -128,7 +165,7 @@ void WIzar::mqttMessageCallback(char *topic, uint8_t *payload, unsigned int leng
 }
 
 //------------------------------------------
-// Publish the reading of a meter (litres), depending on the MQTT type
+// Publish the reading of a meter (litres) and what it sends with it, depending on the MQTT type
 bool WIzar::mqttPublishMeter(const FollowedMeter &followed, const WIzarMeters::Meter &meter)
 {
   char id[8 + 1];
@@ -136,31 +173,36 @@ bool WIzar::mqttPublishMeter(const FollowedMeter &followed, const WIzarMeters::M
   char reading[12];
   snprintf_P(reading, sizeof(reading), PSTR("%lu"), (unsigned long)meter.usage);
 
-  char topic[MQTTMan::baseTopicSize + sizeof("/21A07C35/Reading")]; // longest possible topic
+  char topic[MQTTMan::baseTopicSize + sizeof("/21A07C35/PastAlarms")]; // longest possible topic
   const int length = snprintf_P(topic, sizeof(topic), PSTR("%s/%s"), _mqttMan.getBaseTopic(), id);
 
-  switch (_ha.mqtt.type)
-  {
-  case HaMqttType::Generic:
+  if (_ha.mqtt.type == HaMqttType::Generic)
     return _mqttMan.publish(topic, reading);
 
-  case HaMqttType::GenericJson:
-  {
-    JsonDocument json;
-    json[F("Name")] = (const char *)followed.name;
-    json[F("Reading")] = meter.usage;
-    return _mqttMan.publish(topic, json);
-  }
+  JsonDocument json;
+  json[F("Name")] = (const char *)followed.name;
+  json[F("Reading")] = meter.usage;
+  // not "None": Home Assistant reads it as an unknown value
+  const String current = alarmNames(meter.message, false), past = alarmNames(meter.message, true);
+  json[F("Alarms")] = current.length() ? current : String(F("No alarm"));
+  json[F("PastAlarms")] = past.length() ? past : String(F("No alarm"));
+  json[F("Battery")] = meter.message.battery / 2.0f; // years
+  if (meter.message.serial[0])
+    json[F("Serial")] = (const char *)meter.message.serial;
+  if (meter.message.signal)
+    json[F("Signal")] = meter.message.signal; // dBm
 
-  case HaMqttType::GenericCategorized:
+  if (_ha.mqtt.type == HaMqttType::GenericJson)
+    return _mqttMan.publish(topic, json);
+
+  // GenericCategorized: one topic per value
+  bool res = true;
+  for (JsonPairConst value : json.as<JsonObjectConst>())
   {
-    snprintf_P(topic + length, sizeof(topic) - length, PSTR("/Name"));
-    const bool res = _mqttMan.publish(topic, followed.name);
-    snprintf_P(topic + length, sizeof(topic) - length, PSTR("/Reading"));
-    return _mqttMan.publish(topic, reading) && res;
+    snprintf_P(topic + length, sizeof(topic) - length, PSTR("/%s"), value.key().c_str());
+    res = _mqttMan.publish(topic, value.value().as<String>().c_str()) && res;
   }
-  }
-  return false;
+  return res;
 }
 
 //------------------------------------------
@@ -172,6 +214,37 @@ bool WIzar::mqttPublishHassDiscovery()
     return false;
 
   char id[8 + 1];
+
+  // <type>.water_meter_<id><suffix>
+  const auto entityId = [](const __FlashStringHelper *type, const char *id, const __FlashStringHelper *suffix)
+  {
+    String name(type);
+    name += F(".water_meter_");
+    name += id;
+    if (suffix)
+      name += suffix;
+    name.toLowerCase();
+    return name;
+  };
+  // where the value (key) of a meter is published, depending on the MQTT type
+  const auto setState = [this](JsonDocument &json, const char *id, const __FlashStringHelper *key)
+  {
+    String topic(F("~/"));
+    topic += id;
+    if (_ha.mqtt.type == HaMqttType::GenericCategorized)
+    {
+      topic += '/';
+      topic += key;
+    }
+    json[F("state_topic")] = topic;
+    if (_ha.mqtt.type == HaMqttType::GenericJson)
+    {
+      String valueTemplate(F("{{ value_json."));
+      valueTemplate += key;
+      valueTemplate += F(" | default('') }}"); // Serial and Signal may be missing
+      json[F("value_template")] = valueTemplate;
+    }
+  };
 
   // meters no longer followed: an empty discovery message removes their device
   while (_removedCount)
@@ -206,25 +279,72 @@ bool WIzar::mqttPublishHassDiscovery()
     }
 
     if (!mqttPublishHassDevice(_mqttMan, _ha.mqtt.hassDiscoveryPrefix, uniqueIdPrefixMeter, device, nullptr,
-                               [this, &id](HassDevice &hassDevice)
+                               [this, &id, &entityId, &setState](HassDevice &hassDevice)
                                {
                                  JsonDocument json;
-                                 String entityId(F("sensor.water_meter_"));
-                                 entityId += id;
-                                 entityId.toLowerCase();
-                                 json[F("default_entity_id")] = entityId;
+                                 json[F("default_entity_id")] = entityId(F("sensor"), id, nullptr);
                                  json[F("device_class")] = F("water");
                                  json[F("name")] = nullptr; // named after the device
                                  json[F("state_class")] = F("total_increasing");
                                  json[F("unit_of_measurement")] = F("L");
-                                 String stateTopic(F("~/"));
-                                 stateTopic += id;
-                                 if (_ha.mqtt.type == HaMqttType::GenericCategorized)
-                                   stateTopic += F("/Reading");
-                                 json[F("state_topic")] = stateTopic;
-                                 if (_ha.mqtt.type == HaMqttType::GenericJson)
-                                   json[F("value_template")] = F("{{ value_json.Reading }}");
+                                 setState(json, id, F("Reading"));
                                  hassDevice.addEntity(json, F("sensor"), F("Reading"));
+
+                                 // the Generic type has the reading only
+                                 if (_ha.mqtt.type == HaMqttType::Generic)
+                                   return;
+
+                                 json.clear();
+                                 json[F("default_entity_id")] = entityId(F("binary_sensor"), id, F("_leak"));
+                                 json[F("device_class")] = F("problem");
+                                 json[F("name")] = F("Leak");
+                                 setState(json, id, F("Alarms"));
+                                 json[F("value_template")] = _ha.mqtt.type == HaMqttType::GenericJson
+                                                                 ? F("{{ iif('Leak' in value_json.Alarms, 'ON', 'OFF') }}")
+                                                                 : F("{{ iif('Leak' in value, 'ON', 'OFF') }}");
+                                 hassDevice.addEntity(json, F("binary_sensor"), F("Leak"));
+
+                                 json.clear();
+                                 json[F("default_entity_id")] = entityId(F("sensor"), id, F("_alarms"));
+                                 json[F("icon")] = F("mdi:alert");
+                                 json[F("name")] = F("Alarms");
+                                 setState(json, id, F("Alarms"));
+                                 hassDevice.addEntity(json, F("sensor"), F("Alarms"));
+
+                                 json.clear();
+                                 json[F("default_entity_id")] = entityId(F("sensor"), id, F("_past_alarms"));
+                                 json[F("entity_category")] = F("diagnostic");
+                                 json[F("icon")] = F("mdi:history");
+                                 json[F("name")] = F("Past alarms");
+                                 setState(json, id, F("PastAlarms"));
+                                 hassDevice.addEntity(json, F("sensor"), F("PastAlarms"));
+
+                                 json.clear();
+                                 json[F("default_entity_id")] = entityId(F("sensor"), id, F("_battery_life"));
+                                 json[F("entity_category")] = F("diagnostic");
+                                 json[F("icon")] = F("mdi:battery-clock");
+                                 json[F("name")] = F("Battery life");
+                                 json[F("unit_of_measurement")] = F("years");
+                                 setState(json, id, F("Battery"));
+                                 hassDevice.addEntity(json, F("sensor"), F("Battery"));
+
+                                 json.clear();
+                                 json[F("default_entity_id")] = entityId(F("sensor"), id, F("_serial_number"));
+                                 json[F("entity_category")] = F("diagnostic");
+                                 json[F("icon")] = F("mdi:identifier");
+                                 json[F("name")] = F("Serial number");
+                                 setState(json, id, F("Serial"));
+                                 hassDevice.addEntity(json, F("sensor"), F("Serial"));
+
+                                 json.clear();
+                                 json[F("default_entity_id")] = entityId(F("sensor"), id, F("_signal"));
+                                 json[F("device_class")] = F("signal_strength");
+                                 json[F("entity_category")] = F("diagnostic");
+                                 json[F("name")] = F("Signal");
+                                 json[F("state_class")] = F("measurement");
+                                 json[F("unit_of_measurement")] = F("dBm");
+                                 setState(json, id, F("Signal"));
+                                 hassDevice.addEntity(json, F("sensor"), F("Signal"));
                                }))
       return false;
   }
@@ -372,6 +492,7 @@ void WIzar::fillStatusJSON(JsonVariant json)
     {
       item[F("usage")] = meter->usage;
       item[F("age")] = (millis() - meter->heardMillis) / 1000;
+      fillMessageJSON(item, meter->message);
     }
   }
 
@@ -461,6 +582,10 @@ void WIzar::appRun()
       _meters.add(message.id, message.usage, millis(), [this](uint32_t id)
                   { return followedIndex(id) >= 0; }))
   {
+    WIzarMessage &last = _meters.find(message.id)->message;
+    if (!message.signal)
+      message.signal = last.signal; // not measured this time
+    last = message;
     const int8_t index = followedIndex(message.id);
     if (index >= 0)
     {

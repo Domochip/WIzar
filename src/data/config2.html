@@ -142,6 +142,8 @@
     let baseline = null;             // tap test: id -> reading when it started
 
     const hexId = id => id.toString(16).toUpperCase().padStart(8, '0');
+    // printed serial number when it is known, then the id
+    const numbers = meter => (meter.serial ? meter.serial + ' · ' : '') + hexId(meter.id);
     const volume = litres => litres + ' L';
     const age = meter => formatAge(meter.age + Math.floor((Date.now() - receivedAt) / 1000));
     const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
@@ -194,7 +196,7 @@
             <div class="field"><label for="mname">Name</label><input type="text" id="mname" maxlength="32" placeholder="Example: Hot water"></div>
         </div>`);
         $('.m-val', body).textContent = meter.usage === undefined ? '' : volume(meter.usage);
-        $('.m-sub', body).textContent = hexId(meter.id);
+        $('.m-sub', body).textContent = numbers(meter);
         const input = $('input', body);
         input.value = meter.name || (followed().length ? '' : 'Water');
         input.addEventListener('keydown', evt => { if (evt.key === 'Enter') { evt.preventDefault(); $('#dlgOk').click(); } });
@@ -251,7 +253,7 @@
         syncRows($('#mineList', root), mine, createMine, (row, m) => {
             setText($('b', row), m.name);
             $('.pill', row).hidden = m.name === m.saved;
-            setText($('.txt span', row), hexId(m.id) + ' · ' + (m.usage === undefined ? 'not heard since the module started' : `${volume(m.usage)}, heard ${age(m)}`));
+            setText($('.txt span', row), numbers(m) + ' · ' + (m.usage === undefined ? 'not heard since the module started' : `${volume(m.usage)}, heard ${age(m)}`));
         });
         renderTopics();
         if (!finding) return;
@@ -282,7 +284,7 @@
 
         syncRows($('#foundList', root), others, createFound, (row, m) => {
             setText($('.m-val', row), volume(m.usage));
-            setText($('.m-sub', row), `${hexId(m.id)} · heard ${age(m)}, ${m.count} time${m.count > 1 ? 's' : ''}`);
+            setText($('.m-sub', row), `${numbers(m)} · heard ${age(m)}, ${m.count} time${m.count > 1 ? 's' : ''}${m.signal ? `, ${m.signal} dBm` : ''}`);
             row.classList.toggle('match', matches(m));
             $('[data-match]', row).hidden = !matches(m);
             const pill = $('[data-move]', row), litres = moved(m);
@@ -307,17 +309,19 @@
     // help of the selected MQTT type, with the topics of the followed meters
     const mqttTypeHelp = {
         0: 'The reading of each meter, in litres, is published under the base topic:',
-        1: 'A JSON of values is published per meter, with the reading in litres:',
-        2: 'Each value is published in the subtopic of its meter, the reading in litres:',
+        1: 'A JSON of values is published per meter, with the reading in litres and the battery life in years:',
+        2: 'Each value is published in the subtopic of its meter, the reading in litres and the battery life in years:',
     };
     function renderTopics() {
         const type = form.elements.hamtype.value, base = form.elements.hamgbt.value.replaceAll('$model$', 'WIzar');
         setText($('#hamtypeHelp', root), mqttTypeHelp[type]);
         const mine = data ? allMeters().filter(m => m.name) : [];
-        const lines = (mine.length ? mine : [{ id: 0x21A07C35, name: 'Water', usage: 842317 }]).flatMap(m => {
+        const lines = (mine.length ? mine : [{ id: 0x21A07C35, name: 'Water', usage: 842317, battery: 7.5, serial: 'C15FA123456', signal: -80 }]).flatMap(m => {
             const topic = `${base}/${hexId(m.id)}`, reading = m.usage ?? 0;
-            return type === '1' ? [`${topic} = ${JSON.stringify({ Name: m.name, Reading: reading })}`]
-                : type === '2' ? [`${topic}/Name = ${m.name}`, `${topic}/Reading = ${reading}`]
+            const values = { Name: m.name, Reading: reading, Alarms: m.alarms || 'No alarm', PastAlarms: m.pastalarms || 'No alarm', Battery: m.battery ?? 0, Serial: m.serial, Signal: m.signal };
+            Object.keys(values).forEach(key => values[key] === undefined && delete values[key]);
+            return type === '1' ? [`${topic} = ${JSON.stringify(values)}`]
+                : type === '2' ? Object.entries(values).map(([key, value]) => `${topic}/${key} = ${value}`)
                 : [`${topic} = ${reading}`];
         });
         const text = lines.join('\n'), list = $('#topics', root);

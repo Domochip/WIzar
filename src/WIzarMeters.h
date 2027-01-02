@@ -2,6 +2,7 @@
 #define WIzarMeters_h
 
 #include <stdint.h>
+#include "WIzarMessage.h"
 
 // Meters heard by the radio, with their last plausible reading.
 // A reading counts only once it is consistent with another one of the same meter: packets of other wireless devices
@@ -19,6 +20,8 @@ public:
     uint32_t usage = 0;       // last plausible reading, in litres
     uint32_t heardMillis = 0; // when it was received
     uint16_t count = 0;       // messages heard, 0 until the reading is plausible
+
+    WIzarMessage message; // last plausible one, set by the caller
 
     uint32_t lastUsage = 0;  // last reading received, plausible or not
     uint32_t lastMillis = 0; // when it was received

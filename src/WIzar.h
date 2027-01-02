@@ -13,8 +13,8 @@ class WIzar : public Application
 private:
   // MQTT types (same as WPalaControl), the category being the meter:
   //   Generic:            <baseTopic>/<meter id> = reading (litres)
-  //   GenericJson:        <baseTopic>/<meter id> = {"Name":...,"Reading":...}
-  //   GenericCategorized: <baseTopic>/<meter id>/Name and <baseTopic>/<meter id>/Reading
+  //   GenericJson:        <baseTopic>/<meter id> = {"Name":...,"Reading":...,"Alarms":...}
+  //   GenericCategorized: <baseTopic>/<meter id>/Name, <baseTopic>/<meter id>/Reading, ...
   enum HaMqttType : uint8_t
   {
     Generic = 0,
@@ -77,6 +77,8 @@ private:
 
   int8_t followedIndex(uint32_t id) const;
   bool parseFollowedMeters(JsonVariant json);
+  String alarmNames(const WIzarMessage &message, bool past) const;
+  void fillMessageJSON(JsonObject json, const WIzarMessage &message) const;
   void fillMetersJSON(JsonVariant json);
   void broadcastStatus();
 

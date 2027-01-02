@@ -5,6 +5,8 @@
     .m-val { font-size: 28px; font-weight: 650; font-variant-numeric: tabular-nums; }
     .m-val small { font-size: 15px; color: var(--muted); font-weight: 500; }
     .m-sub { font-size: 13px; color: var(--muted); }
+    .m-more { display: grid; gap: 3px; margin-top: 10px; font-size: 14px; }
+    .m-more .pill { justify-self: start; white-space: normal; }
     .m-none { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
     .m-none div { flex: 1; min-width: 200px; }
     [data-part].stale .m-val { opacity: .45; }
@@ -55,6 +57,16 @@
             $('.m-val span', tile).textContent = meter.usage === undefined ? '-' : meter.usage;
             $('.m-sub', tile).textContent = meter.usage === undefined ? 'Not heard since the module started'
                 : 'Heard ' + formatAge(meter.age + Math.floor((Date.now() - receivedAt) / 1000));
+            if (meter.usage !== undefined) {
+                const more = html('<div class="m-more"></div>');
+                const add = (text, className = '') => more.append(Object.assign(document.createElement('div'), { textContent: text, className }));
+                add(meter.alarms ? `Alarm: ${meter.alarms}` : 'No alarm', meter.alarms ? 'pill err' : 'pill ok');
+                if (meter.pastalarms) add(`Past alarm: ${meter.pastalarms}`);
+                add(`Battery: about ${meter.battery} year${meter.battery >= 2 ? 's' : ''} left`);
+                if (meter.serial) add(`Serial number: ${meter.serial}`);
+                if (meter.signal) add(`Signal: ${meter.signal} dBm`);
+                tile.append(more);
+            }
             return tile;
         }));
     }
